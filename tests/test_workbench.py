@@ -3,10 +3,13 @@
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest import TestCase
 
 from akg.knowledge import card
+from workbench.drafts import Drafts
 from workbench.server import ASSETS, LIMIT, Workbench
 
 
@@ -34,19 +37,32 @@ class WorkbenchTests(TestCase):
                 status, body = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertTrue(body)
-        for path in ("/../README.md", "/.git/config", "/server.py", "/verification/input.json"):
+        for path in (
+            "/../README.md",
+            "/.git/config",
+            "/server.py",
+            "/verification/input.json",
+        ):
             self.assertEqual(self.request(path)[0], 404)
         self.assertEqual(self.request("/", Host="example.org")[0], 403)
-        self.assertEqual(self.request("/api/compare", "{}", Origin="https://example.org")[0], 403)
+        self.assertEqual(
+            self.request("/api/compare", "{}", Origin="https://example.org")[0], 403
+        )
 
     def test_results(self):
         status, payload = self.request("/api/workspace")
         self.assertEqual(status, 200)
         workspace = json.loads(payload)
         self.assertEqual(workspace["unit"], card())
-        cases = {"changed": "different", "derived": "sample_match", "partial": "inconclusive"}
+        cases = {
+            "changed": "different",
+            "derived": "sample_match",
+            "partial": "inconclusive",
+        }
         for name, expected in cases.items():
-            pair = dict(reference=workspace["reference"], candidate=workspace["samples"][name])
+            pair = dict(
+                reference=workspace["reference"], candidate=workspace["samples"][name]
+            )
             status, raw = self.request(
                 "/api/compare", json.dumps(pair), **{"Content-Type": "application/json"}
             )
@@ -58,6 +74,60 @@ class WorkbenchTests(TestCase):
                 self.assertEqual(len(result["differences"]), 3)
             if name == "partial":
                 self.assertIn("coverage", result["blockers"])
+
+    def test_draft_roundtrip_and_unsaved_simulation(self):
+        headers = {"Content-Type": "application/json"}
+        with TemporaryDirectory() as directory:
+            self.server.drafts = Drafts(Path(directory))
+            self.addCleanup(delattr, self.server, "drafts")
+            doc = {"knowledge": card()["knowledge"], "rules": []}
+            payload = {"id": None, "revision": None, "document": doc}
+            self.assertEqual(
+                self.request("/api/validate", json.dumps(doc), **headers)[0], 200
+            )
+            status, body = self.request("/api/drafts", json.dumps(payload), **headers)
+            self.assertEqual(status, 200)
+            path = "/api/drafts/" + json.loads(body)["id"]
+            saved = json.loads(self.request(path)[1])
+            self.assertEqual(saved["document"], doc)
+            self.assertEqual(len(json.loads(self.request("/api/drafts")[1])), 1)
+            self.assertEqual(self.request("/api/drafts/unknown")[0], 404)
+            doc["rules"].append(
+                {
+                    "name": "合成",
+                    "conditions": [{"field": "x", "op": "eq", "value": "1"}],
+                    "decision": "include",
+                    "source": "demo",
+                }
+            )
+            request = {
+                "document": doc,
+                "cases": [{"input": {"x": 1}, "expected": "include"}],
+            }
+            status, body = self.request("/api/simulate", json.dumps(request), **headers)
+            result = json.loads(body)
+            self.assertEqual(status, 200)
+            self.assertFalse(result["executable"])
+            self.assertTrue(result["results"][0]["passed"])
+            self.assertEqual(json.loads(self.request(path)[1]), saved)
+            saved["document"] = doc
+            for expected in (200, 409):
+                self.assertEqual(
+                    self.request("/api/drafts", json.dumps(saved), **headers)[0],
+                    expected,
+                )
+            doc["knowledge"]["mode"] = "execute"
+            for route, data in (
+                ("drafts", saved),
+                ("simulate", request),
+                ("validate", doc),
+            ):
+                self.assertEqual(
+                    self.request("/api/" + route, json.dumps(data), **headers)[0], 400
+                )
+            self.assertEqual(
+                json.loads(self.request("/api/workspace")[1])["unit"], card()
+            )
 
     def test_invalid_uploads_are_rejected_without_echoing_input(self):
         self.assertEqual(self.request("/api/compare", "private")[0], 415)

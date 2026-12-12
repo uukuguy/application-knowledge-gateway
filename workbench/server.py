@@ -5,6 +5,7 @@ import base64
 import hmac
 import os
 import ssl
+import sqlite3
 from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -13,6 +14,7 @@ from pathlib import Path
 from akg.compare import compare
 from akg.knowledge import card
 from verification.synthetic import classify
+from .drafts import Conflict, Drafts, InvalidDraft, simulate, validate
 from .settings import Settings
 from .probe import probe
 
@@ -20,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "workbench/static"
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/studio.js": ("studio.js", "text/javascript"),
+    "/studio.css": ("studio.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
     "/grid.svg": ("grid.svg", "image/svg+xml"),
@@ -109,6 +113,16 @@ class Workbench(BaseHTTPRequestHandler):
             return self.send(200, self.server.settings.public())
         if self.path == "/api/workspace":
             return self.send(200, workspace())
+        if self.path == "/api/drafts" or self.path.startswith("/api/drafts/"):
+            try:
+                store = self.server.drafts
+                if self.path == "/api/drafts":
+                    return self.send(200, store.list())
+                result = store.get(self.path.removeprefix("/api/drafts/"))
+                if result:
+                    return self.send(200, result)
+            except (OSError, sqlite3.Error, ValueError):
+                return self.send(500, {"error": "storage_unavailable"})
         if self.path not in ASSETS:
             return self.send(404, {"error": "not_found"})
         name, mime = ASSETS[self.path]
@@ -117,7 +131,14 @@ class Workbench(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return
-        if self.path not in {"/api/compare", "/api/settings", "/api/probe"}:
+        if self.path not in {
+            "/api/compare",
+            "/api/settings",
+            "/api/probe",
+            "/api/drafts",
+            "/api/simulate",
+            "/api/validate",
+        }:
             return self.send(404, {"error": "not_found"})
         if self.headers.get_content_type() != "application/json":
             return self.send(415, {"error": "json_required"})
@@ -126,7 +147,14 @@ class Workbench(BaseHTTPRequestHandler):
             if not 0 < size <= LIMIT:
                 return self.send(413, {"error": "size_limit"})
             data = json.loads(self.rfile.read(size).decode("utf-8"))
-            if self.path == "/api/settings":
+            if self.path == "/api/drafts":
+                result = self.server.drafts.save(data)
+            elif self.path == "/api/validate":
+                validate(data)
+                result = {"executable": False}
+            elif self.path == "/api/simulate":
+                result = simulate(data)
+            elif self.path == "/api/settings":
                 self.server.settings.save(data)
                 result = self.server.settings.public()
             elif self.path == "/api/probe":
@@ -136,7 +164,11 @@ class Workbench(BaseHTTPRequestHandler):
                 result = probe(data["kind"], target)
             else:
                 result = compare(data["reference"], data["candidate"])
-        except OSError:
+        except InvalidDraft as error:
+            return self.send(400, {"error": "invalid_draft", "message": str(error)})
+        except Conflict:
+            return self.send(409, {"error": "draft_changed"})
+        except (OSError, sqlite3.Error):
             return self.send(500, {"error": "storage_unavailable"})
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
             return self.send(
@@ -144,6 +176,8 @@ class Workbench(BaseHTTPRequestHandler):
                 {
                     "error": "invalid_snapshot"
                     if self.path == "/api/compare"
+                    else "invalid_draft"
+                    if self.path in ("/api/drafts", "/api/simulate", "/api/validate")
                     else "invalid_settings"
                 },
             )
@@ -162,6 +196,7 @@ def main():
     host = "0.0.0.0" if settings.container else "127.0.0.1"
     with ThreadingHTTPServer((host, port), Workbench) as server:
         server.settings = settings
+        server.drafts = Drafts(state / env)
         if env == "dky3-dev":
             password = private / "password"
             if password.is_symlink() or password.stat().st_mode & 0o077:

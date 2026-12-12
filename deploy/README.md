@@ -20,6 +20,8 @@ docker compose -p akg-local-dev ls
 
 导入步骤按需执行，读取 `CAPSTONE_ROOT`（默认 `../capstone`）的 `.capstone-agent/auth/data-gateway` 和 `deploy/local.env`。仅更新 AKG 的私有副本。变更凭据后重新导入并重建。没有 Capstone 时可直接部署，缺少凭据的连接标明缺配置。宿主机默认使用 `~/.config/akg/local-dev/`，可用绝对路径 `AKG_DIR` 覆盖。端口可用 `AKG_PORT` 覆盖。容器访问宿主机环回服务经 `host.docker.internal`，需要容器运行环境支持该名称。
 
+草稿库保存在运行目录的 `state/<环境>/drafts.sqlite3`，首次打开草稿库或保存时创建。重建容器保留草稿。同一环境的使用者共享草稿与编辑权限。源码与常驻版若指向同一个目录，也会共享数据。需要隔离演练时另设 `AKG_DIR` 和端口。切勿将数据库、测试报告或私有配置打入镜像或提交仓库。
+
 ## 内网离线交付
 
 断网阶段仅在本机运行以下命令，生成 Linux amd64 镜像、安装脚本、Compose 文件和校验清单。构建机需已缓存指定 Python 基础镜像或可下载该镜像。

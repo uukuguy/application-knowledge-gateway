@@ -34,7 +34,11 @@ Use `make dky3-bundle` to prepare the offline **dky3-dev** image without connect
 
 ## Local workbench
 
-For a temporary source session on the same port, stop the persistent instance first or use another port. Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). The Chinese interface maps S07 candidate tables to the business question and outstanding checks. Select a node for details, search with Ctrl K or ⌘ K, or export the knowledge card. Checklist marks last until reload and never grant execution rights.
+For a temporary source session on the same port, stop the persistent instance first or use another port. Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). The Chinese interface opens in [知识卡构建](http://127.0.0.1:18789/#studio). Start with a blank card, a copy of S07 or the **DEMO-01** synthetic example. Edit the business question, sources, evidence and rules in the form or JSON, then preview the card. Save and reopen drafts in **草稿库**. Everyone using this deployment shares the drafts. Only use information approved for sharing.
+
+In **执行测试**, run the current draft against synthetic JSON inputs. Expand a decision to inspect the conditions. The example matches all four expectations. Change the second rule from 纳入 to 排除 and rerun to see one mismatch. Cases and results are cleared when switching drafts or reloading. Exported reports include inputs. Drafts cannot replace S07 or invoke business tools.
+
+[知识概览](http://127.0.0.1:18789/#overview) maps S07 candidate tables to the business question and outstanding checks. Select a node for details, search with Ctrl K or ⌘ K, or export the knowledge card. Checklist marks last until reload and never grant execution rights.
 
 Choose **样本对拍** to compare built-in examples or two authorized local [S07 snapshots](docs/s07.md) (JSON, 2 MiB combined). The loopback server compares them in memory. Exported reports contain field values. Keep them in an authorized directory. Stop with Ctrl+C. The workbench runs from source, outside the wheel, without a gateway or JDK.
 

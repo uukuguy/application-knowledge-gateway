@@ -9,6 +9,10 @@ const html = (value) =>
     .replaceAll('"', "&quot;");
 
 const paths = {
+  edit: "M13 5H4v15h15v-9 M9 15l1-4L19 2l3 3-9 9z",
+  plus: "M12 5v14M5 12h14",
+  play: "M6 3l14 9L6 21z",
+  down: "M12 5v14m-6-6 6 6 6-6",
   panel: "M3 4h18v16H3z M9 4v16",
   home: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   layers: "m12 3 10 5-10 5L2 8z M2 12l10 5 10-5 M2 16l10 5 10-5",
@@ -46,6 +50,7 @@ const small = (action, name, label) =>
   `<button class="plain" data-action="${action}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
 
 const pages = {
+  studio: ["edit", "知识卡构建"],
   overview: ["home", "知识概览"],
   card: ["layers", "业务知识卡"],
   evidence: ["shield", "证据核验"],
@@ -104,19 +109,26 @@ function navigate() {
   if (dialog.open) dialog.close();
   document.body.classList.remove("menu");
   const key = location.hash.slice(1);
-  page = Object.hasOwn(pages, key) ? key : "overview";
+  page = Object.hasOwn(pages, key) ? key : "studio";
   document.title = pages[page][1] + " · AKG 工作台";
   $("#nav").innerHTML = Object.entries(pages)
     .map(
       ([id, [symbol, label]]) =>
-        (id === "overview" ? "<h3>工作空间</h3>" : id === "evidence" ? "<h3>验证与追溯</h3>" : "") +
+        (id === "studio"
+          ? "<h3>工作空间</h3>"
+          : id === "overview"
+            ? "<h3>S07 · 正式知识</h3>"
+            : id === "evidence"
+              ? "<h3>验证与追溯</h3>"
+              : "") +
         `<a href="#${id}" ${page === id ? 'aria-current="page"' : ""}>${icon(symbol)}${label}
     ${id === "evidence" ? `<small>${unit.required_evidence.length}</small>` : ""}</a>`,
     )
     .join("");
   $("#crumb").innerHTML =
-    `<a href="#overview">工作台</a>${icon("arrow")}<strong>${pages[page][1]}</strong>`;
+    `<a href="#studio">工作台</a>${icon("arrow")}<strong>${pages[page][1]}</strong>`;
   $("#main").innerHTML = {
+    studio: studio.render,
     overview,
     card,
     evidence,
@@ -247,7 +259,11 @@ function fields(entries) {
 }
 function card() {
   return (
-    title("业务知识卡", unit.question, button("export", "download", "导出知识卡", "primary")) +
+    title(
+      "业务知识卡",
+      unit.question,
+      button("export", "download", "导出知识卡") + button("fork", "edit", "复制为草稿", "primary"),
+    ) +
     `<section class="panel"><div class="panel-title"><h2>${icon("layers")}${html(unit.unit)} · ${html(unit.title)}</h2>
       <span class="tag">仅知识模式</span></div>${fields([
         ["知识版本", unit.version],
@@ -379,9 +395,7 @@ async function runComparison() {
       const files = [...document.querySelectorAll('input[type="file"]')].map((input) => input.files[0]);
       if (files.some((file) => !file)) throw Error("请分别选择参照清单和候选清单。");
       if (files[0].size + files[1].size > 2097152) throw Error("文件合计超过 2 MiB，请缩小样本范围。");
-      [reference, candidate] = await Promise.all(
-        files.map(async (file) => JSON.parse(await file.text())),
-      );
+      [reference, candidate] = await Promise.all(files.map(async (file) => JSON.parse(await file.text())));
     }
     if (id !== generation) return;
     const res = await fetch("/api/compare", {
@@ -409,9 +423,9 @@ async function runComparison() {
   }
 }
 
-function download(name, content) {
+function download(name, content, prefix = "AKG-S07") {
   const link = document.createElement("a");
-  link.download = "AKG-S07-" + name + ".json";
+  link.download = prefix + "-" + name + ".json";
   link.href = URL.createObjectURL(
     new Blob([JSON.stringify(content, null, 2)], { type: "application/json" }),
   );
@@ -517,6 +531,10 @@ document.addEventListener("click", async (event) => {
       modal(
         "使用指南",
         fields([
+          [
+            "知识卡构建",
+            "新建或复制知识卡，编排规则，在执行测试中输入合成用例。草稿按部署共享，测试仅在内存运行。",
+          ],
           ["知识概览", "点选图中的节点可查看候选表、知识卡或待核规则。虚线只表示候选关联。"],
           ["证据核验", "按清单查阅六类取证要求。查阅进度不等同于验收，不能开通直调。"],
           [
@@ -537,6 +555,9 @@ document.addEventListener("click", async (event) => {
     case "evidence":
       dialog.close();
       location.hash = key;
+      break;
+    case "fork":
+      studio.fork();
       break;
     case "export":
       download("knowledge", data.unit);
@@ -700,9 +721,7 @@ function serviceDetail(kind) {
   $("#" + kind + "-result").textContent = "";
   $('[data-action="probe-' + kind + '"]').disabled = !entry.available;
   const pair = selectedServices();
-  $('[data-action="apply"]').disabled = Object.keys(pair).every(
-    (k) => pair[k] === settings.selection[k],
-  );
+  $('[data-action="apply"]').disabled = Object.keys(pair).every((k) => pair[k] === settings.selection[k]);
 }
 function selectedServices() {
   return { gateway: $("#gateway").value, llm: $("#llm").value };
