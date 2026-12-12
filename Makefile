@@ -1,6 +1,6 @@
 .PHONY: help status install test build check integration
 help:
-	@echo 'status  install  test  build  check  test-analyzer  integration (requires Data Gateway)'
+	@echo 'status  workbench  install  test  build  check  test-analyzer  integration (requires Data Gateway)'
 status:
 	@python3 tools/project_status.py
 install:
@@ -17,3 +17,7 @@ integration: build
 .PHONY: test-analyzer
 test-analyzer:
 	uv run --locked python -m unittest verification.test_analyzer
+
+.PHONY: workbench
+workbench:
+	uv run --locked python -m workbench.server

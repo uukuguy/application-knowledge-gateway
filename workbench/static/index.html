@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AKG 工作台</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <aside id="side">
+      <a class="brand" href="#overview"><img src="mark.svg" alt="" />AKG <span>工作台</span></a>
+      <nav aria-label="主导航" id="nav"></nav>
+      <div class="side-foot">
+        <button data-action="help"><i data-icon="book"></i>使用指南</button>
+        <div class="version"><i data-icon="box"></i>AKG <span id="version"></span></div>
+      </div>
+    </aside>
+    <button id="shade" data-action="menu" aria-label="关闭导航"></button>
+    <div id="body">
+      <header>
+        <button class="plain" aria-label="切换导航" data-action="menu"><i data-icon="panel"></i></button>
+        <span class="divider"></span>
+        <div id="crumb"></div>
+        <button id="search" data-action="search">
+          <i data-icon="search"></i><span>搜索知识与证据</span><kbd>⌘ K</kbd>
+        </button>
+        <span class="divider"></span>
+        <span class="local"><b></b>本地工作区</span>
+        <button class="plain" aria-label="帮助" data-action="help"><i data-icon="help"></i></button>
+      </header>
+      <main id="main" tabindex="-1"><p role="status">正在读取本地知识卡…</p></main>
+    </div>
+    <dialog aria-labelledby="dialog-title"><div id="modal"></div></dialog>
+    <div id="notice" role="status"></div>
+  </body>
+</html>

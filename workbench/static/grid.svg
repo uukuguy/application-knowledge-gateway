@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 124" fill="none">
+  <defs>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#98e2ff" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#90dafa" stop-opacity=".06"/>
+    </linearGradient>
+    <g id="tower" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+      <path d="m-18 0 11-39 3-42 4-20 4 20 3 42L18 0M-13-18h26M-8-35H8M-6-49H6M-5-67H5M-4-81H4"/>
+      <path d="M-18 0 13-18-8-35 6-49-5-67 4-81-2-92M18 0-13-18 8-35-6-49 5-67-4-81 2-92"/>
+      <path d="M-3-87-18-80H18L3-87M-5-72-24-65H24L5-72M-6-56-29-48H29L6-56"/>
+      <path d="M-17-80v5m34-5v5m-40 10v5m46-5v5m-51 12v5m56-5v5" stroke-width="2"/>
+    </g>
+  </defs>
+  <circle cx="193" cy="67" r="48" fill="url(#mist)"/>
+  <path d="M0 65 35 50 77 72 136 51 174 71 204 63 240 73 280 46V124H0Z" fill="#90dafa" opacity=".19"/>
+  <path d="M0 94 38 74 72 85 106 70 153 93 183 86 207 93 260 73 280 79V124H0Z" fill="#7edbfc" opacity=".28"/>
+  <path d="M0 99 23 92 66 97 95 89 134 98 176 90 222 95 280 88V124H0Z" fill="#1e58cb" opacity=".67"/>
+  <g stroke="#d0f4ff" stroke-width="1" opacity=".84">
+    <path d="M-6 24Q32 64 68 55Q133 68 173 30Q219 74 292 38M-7 46Q22 72 65 63Q123 81 167 45Q213 87 292 58M-8 69Q27 83 62 72Q127 94 162 62Q230 105 292 73"/>
+    <path d="M-6 19Q30 67 86 55Q145 73 207 30Q245 60 290 28M-5 44Q39 79 89 63Q154 87 213 45Q255 71 289 45M-2 64Q47 92 92 72Q158 98 218 62Q255 89 291 58" opacity=".55"/>
+  </g>
+  <use href="#tower" transform="translate(77 96) scale(.55)" color="#bce8ff"/>
+  <use href="#tower" transform="translate(190 105)" color="#f4fdff"/>
+  <use href="#tower" transform="translate(124 99) scale(.29)" color="#bce8ff" opacity=".65"/>
+  <path d="M0 100Q62 88 127 102T280 94V124H0Z" fill="#2054c6"/>
+</svg>

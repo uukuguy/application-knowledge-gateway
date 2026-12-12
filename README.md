@@ -26,6 +26,12 @@ uv run akg compare verification/reference.json verification/changed.json
 
 Expect **exit code 1** and status `different`. X1 changed status, X2 is missing and X3 is new. A sample match returns 0, an inconclusive comparison also returns 1, and invalid input returns 2. Even a match applies only to the supplied sample.
 
+## Local workbench
+
+Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). The Chinese interface maps S07 candidate tables to the business question and outstanding checks. Select a node for details, search with Ctrl K or ⌘ K, or export the knowledge card. Checklist marks last until reload and never grant execution rights.
+
+Choose **样本对拍** to compare built-in examples or two authorized local [S07 snapshots](docs/s07.md) (JSON, 2 MiB combined). The loopback server compares them in memory. Exported reports contain field values. Keep them in an authorized directory. Stop with Ctrl+C. The workbench runs from source, outside the wheel, without a gateway or JDK.
+
 ## How the projects work together
 
 - **AKG** analyzes authorized Java artifacts offline. The research plan connects data access and result processing in a versioned representation called Logic IR. The first deliverable is a knowledge card. An executable tool requires independent comparison, equivalent access controls and business approval.
