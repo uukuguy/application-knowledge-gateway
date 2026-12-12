@@ -1,20 +1,46 @@
 # Application Knowledge Gateway
 
-把已有应用的业务定义、数据依赖和验证依据交给智能体复用。首个业务单元 S07「获取省间通道」目前提供可检索的候选对象和证据缺口。未确认生产规则，不能返回有效通道清单。
+English · [简体中文](README.zh-CN.md)
 
-## 本地使用
+Application Knowledge Gateway (AKG) helps agents explain how a specific version of a grid application turns source data into a business result. It links definitions, filters and exceptions to implementation evidence and checks reconstructed results against independent application outputs.
 
-Python 3.12 及以上，使用 uv。核心包无第三方运行依赖。
+**Research preview · 0.1.0** — The first pilot, S07, asks which transmission channels a specific application counted as valid for power transfers between two provinces on a given date. An AC line, a grid section and a DC system can all be candidates. The application’s rules determine which ones count and how to handle overlaps. The current knowledge card lists those candidates and open questions. It returns `executable=false` and cannot produce an approved inventory.
+
+## Try the offline example
+
+From the repository root, use Python 3.12 or later, uv and Make. The core package has no third-party runtime dependencies. The example needs no credentials or running gateway.
 
 ```sh
 make install
 uv run akg card S07
 uv run akg registration
+```
+
+The card includes the required inputs, unknowns and evidence references in Chinese. Registration prints the Data Gateway provider contract for `describe_application_knowledge`. Printing it does not install a provider.
+
+Compare two synthetic inventories with the same row count.
+
+```sh
 uv run akg compare verification/reference.json verification/changed.json
 ```
 
-最后一条命令预期报告 3 项差异并返回退出码 1。仅样本匹配时返回 0，参数或输入结构错误返回 2。输出含比较字段值，应保存在授权环境内。
+Expect **exit code 1** and status `different`. X1 changed status, X2 is missing and X3 is new. A sample match returns 0, an inconclusive comparison also returns 1, and invalid input returns 2. Even a match applies only to the supplied sample.
 
-`make check` 独立测试和构建。跨仓验证见[协作约定](docs/architecture.md)。[S07 资料与对拍](docs/s07.md)说明证据要求。[工作包](docs/WORKLIST.md)记录验收边界。
+## How the projects work together
 
-`make test-analyzer` 单独验证 JDK 离线分析。扫描入口和局限见 [S07 调用点定位](docs/s07.md#离线定位调用点)。`make integration` 在临时环境验证 wheel 与网关的兼容性。
+- **AKG** analyzes authorized Java artifacts offline. The research plan connects data access and result processing in a versioned representation called Logic IR. The first deliverable is a knowledge card. An executable tool requires independent comparison, equivalent access controls and business approval.
+- **Data Gateway** hosts the AKG provider through its existing MCP endpoint in the pilot. It controls read access, budgets and evidence. Integration has been tested in isolation with synthetic data.
+- **Capstone** selects a definition, asks for clarification when needed and checks the result. A reduction in exploration effort remains a research question.
+
+Keep original application archives, credentials, production configuration, samples and raw comparison reports in an authorized environment outside the repository. Only the lightweight Python package ships in the wheel.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `make status` | Check the worklist and show the current package and next experiment. |
+| `make check` | Run the core and synthetic tests, then build the wheel. |
+| `make test-analyzer` | Compile and inspect a synthetic Java example. Requires a JDK with `javac` and `javap`. |
+| `make integration` | Test the wheel with a prepared sibling Data Gateway environment. Override the path with `GATEWAY`. |
+
+The [design and research plan](docs/research-plan.md), [architecture and integration guide](docs/architecture.md), [S07 evidence protocol](docs/s07.md) and [worklist](docs/WORKLIST.md) are maintained in Chinese. See [AGENTS.md](AGENTS.md) for repository conventions.

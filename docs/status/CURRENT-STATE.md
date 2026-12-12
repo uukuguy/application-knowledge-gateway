@@ -3,5 +3,14 @@
 - Project route: managed
 - Canonical worklist: docs/WORKLIST.md
 - Active work package: A03
-- 目标是把可定位、可验证的应用规则交给 Capstone 复用。AKG 管理应用知识、版本和对拍。Data Gateway 管理访问授权、执行和证据。
-- 运行包位于 src/akg。离线分析和原始样本留在授权环境，禁止将原始应用、连接凭据或现场清单打入发行包。
+- Theme-level focus: 从上线应用恢复业务规则，验证独立复现与智能体复用的价值。
+
+## 架构与开放问题
+
+- AKG 离线分析制品，维护业务知识、版本和对拍。Data Gateway 负责受控执行和数据证据。Capstone 负责意图、编排和独立复核。
+- 运行包位于 `src/akg/`。分析器和演练在 `analyzer/` 与 `verification/`。真实材料留在仓库外的授权环境。
+- 开放问题包括跨制品路径覆盖、Logic IR 的可追溯性、业务与权限等价、版本变化复验和复用收益。
+
+## 入口
+
+[协作规则](../../AGENTS.md) · [研究方案](../research-plan.md) · [架构](../architecture.md) · [S07](../s07.md) · [工作包](../WORKLIST.md) · [恢复记录](RESUME-NEXT-SESSION.md)
