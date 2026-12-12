@@ -78,3 +78,12 @@ class KnowledgeTests(TestCase):
         self.assertEqual(
             describe_application_knowledge("S07", "0" * 64)["status"], "error"
         )
+
+    def test_reject_stale_registration(self):
+        from akg.provider import registration, bind
+
+        document = registration()
+        self.assertEqual(len(bind(None, document)), 1)
+        document["version"] = "0.0.1"
+        with self.assertRaisesRegex(ValueError, "installed version"):
+            bind(None, document)

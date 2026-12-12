@@ -18,3 +18,17 @@
 本期没有自动晋级路径。后续 Logic IR 必须记录单元、版本、分支条件、数据依赖、作用范围和证据引用。仅当实现依据、行为验证、业务签认齐备且应用级权限等价，才可将固定计划和审核过的算子交给网关。在此之前，模拟执行只允许存在于隔离验收中。
 
 原始材料放在授权机器的受控目录。本仓 `private/` 和 `runtime/` 已忽略，忽略规则不替代访问控制。禁止将应用 JAR、业务清单和配置提交或打入 wheel。
+
+## 可复验的双仓协作
+
+在平级仓库执行，允许用 GATEWAY 指定网关路径。网关需已安装开发环境。Capstone 仅作为可选调用方，不修改其代码和实例。
+
+```sh
+make check
+make integration
+CAPSTONE_SRC=../capstone/packages/capstone-agent/src make integration
+```
+
+脚本将 wheel 安装到临时目录，从网关的隔离解释器加载。测试通过真实 MCP 协议发现知识卡，检查过期修订，使用测试专用的比对工具调用固定的合成清单来源。变更依赖或收窄权限后不得新增取数。指定 CAPSTONE_SRC 时，额外创建随机回环端口和临时凭据，由 Capstone 原有 DataGatewayMcp 完成发现及三次调用。验收后自动关闭。脚本不安装到已部署实例。
+
+0.1 的正式注册清单仅包含 describe_application_knowledge。适配器工厂比对已安装版本与注册清单，拒绝过期注册。测试中的 compare_fixture_inventory 和 read_fixture_inventory 留在 verification，既不随包发布，也不构成业务权限映射。受控读取 v1 由 data-gateway 的 data_gateway.controlled_read 提供，通过 registration v1 使用。两个仓库都不声明对另一个源码目录的运行依赖。

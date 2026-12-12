@@ -19,6 +19,7 @@ def registration():
     revision = card()["revision"]
     return {
         "contract_version": 1,
+        "implementation": {"factory": "akg.provider:bind"},
         "id": "application_knowledge",
         "registration_id": "akg:knowledge",
         "title": "应用业务知识",
@@ -68,3 +69,12 @@ def registration():
             }
         ],
     }
+
+
+def bind(_host, document):
+    """Refuse a stale registration when the installed knowledge changes."""
+    expected = registration()
+    if any(document.get(k) != v for k, v in expected.items()):
+        raise ValueError("AKG knowledge registration does not match installed version")
+    target = expected["tools"][0]["execution"]["target"]
+    return {target: describe_application_knowledge}
