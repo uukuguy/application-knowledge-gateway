@@ -3,7 +3,7 @@ WORKDIR /app
 ENV PYTHONPATH=/app/src PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AKG_CONTAINER=1
 COPY src/akg/*.py src/akg/
 COPY src/akg/assets/s07.json src/akg/assets/
-COPY verification/synthetic.py verification/reference.json verification/input.json verification/changed.json verification/
+COPY verification/tool-candidate.json verification/synthetic.py verification/reference.json verification/input.json verification/changed.json verification/
 COPY workbench/*.py workbench/
 COPY workbench/config/gateways.json workbench/config/workbench-llm-profiles.json workbench/config/
 COPY workbench/static/*.html workbench/static/*.svg workbench/static/*.css workbench/static/*.js workbench/static/

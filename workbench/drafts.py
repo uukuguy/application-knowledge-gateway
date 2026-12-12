@@ -61,8 +61,98 @@ def number(value):
         return None
 
 
+def validate_tool(tool):
+    shape(tool, ("provider", "name", "revision", "lineage"), "工具")
+    for key in ("provider", "name", "revision"):
+        text(tool[key], "工具 " + key, 128)
+    line = tool["lineage"]
+    if line is None:
+        return
+    shape(line, ("jar_sha256", "anchor", "calls", "skipped"), "制品血缘")
+    for value in (line["jar_sha256"], tool["revision"]):
+        require(
+            isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value),
+            "需要 SHA-256 摘要",
+        )
+    require(type(line["skipped"]) is int and line["skipped"] >= 0, "跳过数量无效")
+    calls = items(line["calls"], "调用路径", 3, 1)
+    target = line["anchor"]
+    seen = set()
+    for depth, site in enumerate(reversed(calls)):
+        shape(
+            site,
+            ("caller", "callee", "offset", "wrapper_depth", "class_sha256"),
+            "调用点",
+        )
+        for key in ("caller", "callee"):
+            text(site[key], "JVM 签名", 1024)
+            require(
+                re.fullmatch(r"[\w$/]+\.[\w$<>]+:\([^)]*\)\S+", site[key]),
+                "JVM 签名无效",
+            )
+        text(site["class_sha256"], "类摘要", 64)
+        require(re.fullmatch("[0-9a-f]{64}", site["class_sha256"]), "类摘要无效")
+        require(
+            type(site["offset"]) is int and 0 <= site["offset"] <= 65535, "调用偏移无效"
+        )
+        require(
+            site["callee"] == target
+            and type(site["wrapper_depth"]) is int
+            and site["wrapper_depth"] == depth,
+            "调用链断开",
+        )
+        seen.add(target)
+        target = site["caller"]
+        require(target not in seen, "调用链含循环")
+    require(tool["revision"] == digest(line), "静态路径摘要不匹配")
+
+
+def validate_candidate(value):
+    shape(value, ("schema", "tool", "executable"), "工具候选")
+    require(
+        value["schema"] == "akg.tool-candidate/1" and value["executable"] is False,
+        "仅允许静态候选",
+    )
+    validate_tool(value["tool"])
+    require(value["tool"]["lineage"] is not None, "缺少静态调用路径")
+
+
+def logic(doc):
+    # Legacy drafts are read without modifying their stored content or revision.
+    if "logic_ir" in doc:
+        return doc["logic_ir"]
+    return {
+        "schema": "akg.logic-ir/1",
+        "tools": [],
+        "mappings": [],
+        "access": "",
+        "repair": "",
+        "assembly": "",
+        "rules": doc["rules"],
+    }
+
+
 def validate(doc):
-    shape(doc, ("knowledge", "rules"), "草稿")
+    if isinstance(doc, dict) and "logic_ir" in doc:
+        shape(doc, ("knowledge", "logic_ir"), "草稿")
+    else:
+        shape(doc, ("knowledge", "rules"), "草稿")
+    ir = logic(doc)
+    shape(
+        ir,
+        ("schema", "tools", "mappings", "access", "repair", "assembly", "rules"),
+        "Logic IR",
+    )
+    require(ir["schema"] == "akg.logic-ir/1", "Logic IR 版本无效")
+    for key in ("access", "repair", "assembly"):
+        text(ir[key], "逻辑规约", 2000, optional=True)
+    for tool in items(ir["tools"], "工具", 20):
+        validate_tool(tool)
+    for mapping in items(ir["mappings"], "模型映射", 100):
+        shape(mapping, ("model", "column", "field", "role"), "模型映射")
+        for key in ("model", "column", "field"):
+            text(mapping[key], "映射字段", 128)
+        require(mapping["role"] in ("input", "output"), "映射方向无效")
     k = doc["knowledge"]
     base = card()["knowledge"]
     shape(k, base, "知识卡")
@@ -88,7 +178,7 @@ def validate(doc):
             shape(row, keys, label)
             for field in keys:
                 text(row[field], label, optional=field in ("caution", "item", "scope"))
-    for i, rule in enumerate(items(doc["rules"], "规则", 30), 1):
+    for i, rule in enumerate(items(ir["rules"], "规则", 30), 1):
         label = f"规则 {i}"
         shape(rule, ("name", "conditions", "decision", "source"), label)
         text(rule["name"], label + " 名称", 120)
@@ -152,7 +242,8 @@ def simulate(payload):
     shape(payload, ("document", "cases"), "测试")
     doc = payload["document"]
     validate(doc)
-    require(doc["rules"], "请先在规则编排中添加规则")
+    rules = logic(doc)["rules"]
+    require(rules, "请先在规则编排中添加规则")
     results = []
     for i, case in enumerate(items(payload["cases"], "测试用例", 100, 1), 1):
         label = f"用例 {i}"
@@ -172,7 +263,7 @@ def simulate(payload):
                 or (type(value) in (int, float) and number(value) is not None),
                 label + " 仅支持 2048 字符以内的文本、数字、布尔值或 null",
             )
-        results.append(evaluate(doc["rules"], case))
+        results.append(evaluate(rules, case))
     return {
         "revision": digest(doc),
         "cases_digest": digest(payload["cases"]),
@@ -194,6 +285,13 @@ class Drafts:
             id TEXT PRIMARY KEY, revision TEXT, updated TEXT, unit TEXT,
             title TEXT, version TEXT, document TEXT)""")
         return db
+
+    def documents(self):
+        with closing(self.connect()) as db:
+            for row in db.execute(
+                "SELECT id, document FROM drafts ORDER BY updated DESC"
+            ):
+                yield row["id"], json.loads(row["document"])
 
     def list(self):
         with closing(self.connect()) as db:

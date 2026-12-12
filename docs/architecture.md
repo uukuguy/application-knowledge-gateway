@@ -19,19 +19,52 @@
 
 ## 本地研究工作台
 
-`make workbench` 启动独立于运行包的中文知识卡构建、试运行与比对界面，默认地址为 `http://127.0.0.1:18789/`。可用 `uv run --locked python -m workbench.server --port 18790` 更换本机端口。源码模式仅供单机授权环境使用。界面不访问生产源、不加载 Java 制品，也没有业务签认或直调入口。
+`make workbench` 启动独立于运行包的中文图谱、单元设计与比对工作台，默认地址为 `http://127.0.0.1:18789/`。可用 `uv run --locked python -m workbench.server --port 18790` 更换本机端口。源码模式仅供单机授权环境使用。界面不访问生产源、不加载 Java 制品，也没有业务签认或直调入口。
 
-- `GET /api/workspace` 返回正式知识卡与合成演练输入。图中的关联表示候选关系，待核问题按主题归类。查阅标记仅存于当前页面内存。
+- `GET /api/workspace` 返回正式知识卡与合成演练输入。S07 试点页中的关联表示候选关系，待核问题按主题归类。查阅标记仅存于当前页面内存。
 - `POST /api/compare` 接收 `reference` 和 `candidate`，复用 CLI 的比对器。仅接受 JSON 请求体，最大 2 MiB，不读取请求指定的文件路径。输入报告不落盘。下载时由使用者选择授权位置。
 - 以等行数差异、独立复现和覆盖不全三组样本核验 `different`、`sample_match`、`inconclusive`。三种结果均不可执行。测试见[工作台回归用例](../tests/test_workbench.py)。
 
-### 知识卡构建与执行测试
+### 业务知识图谱
 
-工作台首页打开「知识卡构建」。新建空白卡、复制只读 S07 或使用 DEMO-01 合成示例。表单和 JSON 编辑同一份草稿，预览展示业务定义、按序规则、候选表、来源与待核问题。规则依据可记录证据引用或待验证假设。仅手工录入，不从制品自动推导。S07 副本不携带合成规则。
+首页 `#graph` 按 JAR 制品、MCP 工具、业务知识单元和数据模型展示依赖。四类节点各有独立目录，共用同一张图。选择节点高亮上下游，可筛选合成示例、知识契约和已保存草稿。节点下方列出直接关联与字段方向。单元内部的 Logic IR 提供取数规约、修补规约、计算组装、规则、模型映射与工具血缘，知识卡预览从这份定义生成。
+
+**离线提取**在有 JDK 的授权环境中运行。以下命令仅在临时目录编译合成源码。核对生成内容后，可用首页的「导入工具候选」选择 JSON。切勿把现场签名和制品带出其授权范围。
+
+```sh
+umask 077
+out=$(mktemp -d)
+uv run --locked python -m verification.tool_example > "$out/candidate.json"
+echo "$out/candidate.json"
+```
+
+对已获授权的单个归档，使用经确认的总线锚点、业务入口完整签名和人工指定的工具标识。先按 [S07 离线实验](s07.md)核实路径与覆盖范围。原始扫描报告留在离线侧。
+
+```sh
+uv run --locked python -m analyzer.candidate "${AKG_JAR:?}" \
+  --anchor "${AKG_ANCHOR:?}" --entry "${AKG_ENTRY:?}" \
+  --provider "${AKG_PROVIDER:?}" --name "${AKG_TOOL:?}" > "${AKG_PROPOSAL:?}"
+```
+
+[候选生成器](../analyzer/candidate.py)在扫描覆盖范围内只接受一条可连通到锚点的路径。缺边或同一方法有多个可选调用点时停止。候选包含签名、字节码偏移、类和制品摘要、跳过项数量。路径摘要用于检查内容一致性，不能证明来源真实性。工作台不接收 JAR，不反射加载代码，不根据方法名猜业务逻辑。候选还缺契约参数、运行绑定及发布审核。
 
 | 接口 | 行为 |
 | --- | --- |
-| `POST /api/validate` | 校验草稿的 `knowledge` 和 `rules`。固定知识模式、结构版本和六项取证要求。业务编号、版本和名称必填。草稿最大 128 KiB |
+| `POST /api/tool-candidate` | 校验 `akg.tool-candidate/1` 的路径连续性和摘要，只接受不可执行候选。校验后在编辑器创建未保存的单元 |
+| `GET /api/tool-example` | 返回由[公开合成路径](../verification/tool-candidate.json)与手工标注组成的 LAB-01，供复制研究 |
+| `GET /api/graph` | [按请求生成图谱](../workbench/graph.py)，合并本地注册契约、公开演示及当前部署草稿。无实时网关发现。只读，不发布工具 |
+
+制品按 SHA-256 合并。工具按提供方、名称、修订与路径信息识别。手工映射按限定模型名共享，记录字段和输入输出方向。待核候选表按单元隔离，使用虚线。草稿以持久 ID 独立存在，保存后重新进入图谱即更新。线上可见性和执行权不受图谱操作影响。
+
+**合成对照**以 `verification/java/Example.java` 为输入，显式链为 `list → load → rows → query(String)`。LAB-01 的工具名及 `fixture.Record.value` 映射是演示标注。S07 来自本地知识契约，未关联示例 JAR。空草稿库显示 9 个节点和 7 条关系。Chrome 导入相同候选，添加 `fixture.Record.value → name` 并保存后，显示 10 个节点和 9 条关系，反查模型得到两个单元。未提取真实 SQL、总线实现或业务分支。复核见[图谱用例](../tests/test_graph.py)与[分析器用例](../verification/test_analyzer.py)。
+
+### 知识卡构建与执行测试
+
+在「业务单元设计」新建空白单元、复制只读 S07 或使用 DEMO-01 合成示例。表单和 JSON 编辑同一份草稿，预览展示业务定义、按序规则、候选表、来源与待核问题。规则依据可记录证据引用或待验证假设。静态工具候选可带入源码血缘，其余业务含义由分析员补充。S07 副本不携带合成规则。
+
+| 接口 | 行为 |
+| --- | --- |
+| `POST /api/validate` | 校验草稿的 `knowledge` 与 `logic_ir`（工作台内部格式 `akg.logic-ir/1`）。旧版顶层 `rules` 可读取，编辑器在下次保存时转入 `logic_ir.rules`。固定知识模式、结构版本和六项取证要求。业务编号、版本和名称必填。草稿最大 128 KiB |
 | `GET /api/drafts`、`GET /api/drafts/<id>` | 读取部署内草稿摘要列表、指定草稿及内容修订 |
 | `POST /api/drafts` | 提交 `document`、`id` 和 `revision`，后两者同为 null 时新建。更新须匹配现有摘要，冲突返回 409。每份草稿保留最新内容，需要并存的版本使用「另存为」 |
 | `POST /api/simulate` | 直接读取当前 `document` 和 1 至 100 组 `cases`，每组含扁平对象 `input` 和预期 `expected`。返回草稿与用例摘要、逐条件轨迹、实际结论和预期比对。用例和报告不写入草稿库 |

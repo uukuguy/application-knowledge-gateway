@@ -50,8 +50,13 @@ const small = (action, name, label) =>
   `<button class="plain" data-action="${action}" title="${label}" aria-label="${label}">${icon(name)}</button>`;
 
 const pages = {
-  studio: ["edit", "知识卡构建"],
-  overview: ["home", "知识概览"],
+  graph: ["graph", "业务知识图谱"],
+  jar: ["box", "JAR 制品"],
+  tool: ["bolt", "MCP 工具"],
+  unit: ["layers", "业务知识单元"],
+  model: ["db", "数据模型"],
+  studio: ["edit", "业务单元设计"],
+  s07: ["home", "通道候选关系"],
   card: ["layers", "业务知识卡"],
   evidence: ["shield", "证据核验"],
   compare: ["compare", "样本对拍"],
@@ -109,27 +114,35 @@ function navigate() {
   if (dialog.open) dialog.close();
   document.body.classList.remove("menu");
   const key = location.hash.slice(1);
-  page = Object.hasOwn(pages, key) ? key : "studio";
+  page = Object.hasOwn(pages, key) ? key : "graph";
+  const pilot = ["s07", "card", "evidence", "compare", "sources"];
+  const inPilot = pilot.includes(page);
+  $("#search span").textContent = inPilot ? "搜索 S07 证据" : "搜索图谱";
   document.title = pages[page][1] + " · AKG 工作台";
   $("#nav").innerHTML = Object.entries(pages)
+    .filter(([id]) => inPilot || !pilot.includes(id) || id === "s07")
     .map(
       ([id, [symbol, label]]) =>
-        (id === "studio"
+        (id === "graph"
           ? "<h3>工作空间</h3>"
-          : id === "overview"
-            ? "<h3>S07 · 正式知识</h3>"
-            : id === "evidence"
-              ? "<h3>验证与追溯</h3>"
+          : id === "s07"
+            ? "<h3>取证试点</h3>"
+            : id === "settings"
+              ? "<h3>环境</h3>"
               : "") +
-        `<a href="#${id}" ${page === id ? 'aria-current="page"' : ""}>${icon(symbol)}${label}
+        `<a href="#${id}" ${page === id ? 'aria-current="page"' : ""}>${icon(symbol)}${id === "s07" ? "S07 · 省间通道" : label}
     ${id === "evidence" ? `<small>${unit.required_evidence.length}</small>` : ""}</a>`,
     )
     .join("");
-  $("#crumb").innerHTML =
-    `<a href="#studio">工作台</a>${icon("arrow")}<strong>${pages[page][1]}</strong>`;
+  $("#crumb").innerHTML = `<a href="#graph">工作台</a>${icon("arrow")}<strong>${pages[page][1]}</strong>`;
   $("#main").innerHTML = {
     studio: studio.render,
-    overview,
+    graph: knowledgeGraph.render,
+    jar: knowledgeGraph.catalog,
+    tool: knowledgeGraph.catalog,
+    unit: knowledgeGraph.catalog,
+    model: knowledgeGraph.catalog,
+    s07: overview,
     card,
     evidence,
     compare: comparePage,
@@ -140,7 +153,8 @@ function navigate() {
     serviceDetail("gateway");
     serviceDetail("llm");
   }
-  if (page === "overview") renderTable();
+  if (page === "s07") renderTable();
+  knowledgeGraph.onNavigate(page);
   if (page === "compare") resetComparison();
   window.scrollTo(0, 0);
 }
@@ -392,7 +406,9 @@ async function runComparison() {
     let reference = data.reference,
       candidate = data.samples[sample];
     if (sample === "local") {
-      const files = [...document.querySelectorAll('input[type="file"]')].map((input) => input.files[0]);
+      const files = [...document.querySelectorAll('main input[type="file"]')].map(
+        (input) => input.files[0],
+      );
       if (files.some((file) => !file)) throw Error("请分别选择参照清单和候选清单。");
       if (files[0].size + files[1].size > 2097152) throw Error("文件合计超过 2 MiB，请缩小样本范围。");
       [reference, candidate] = await Promise.all(files.map(async (file) => JSON.parse(await file.text())));
@@ -434,6 +450,15 @@ function download(name, content, prefix = "AKG-S07") {
 }
 
 function search() {
+  if (page === "studio" || page === "settings") {
+    location.hash = "graph";
+    window.addEventListener("hashchange", () => $("#find-node")?.focus(), { once: true });
+    return;
+  }
+  if ($("#find-node")) {
+    $("#find-node").focus();
+    return;
+  }
   modal(
     "搜索知识与证据",
     `<label class="field">${icon("search")}<input type="search" id="query" aria-label="搜索全部内容" placeholder="输入业务术语、表名或证据名称"></label><div id="hits"></div>`,
@@ -532,10 +557,14 @@ document.addEventListener("click", async (event) => {
         "使用指南",
         fields([
           [
-            "知识卡构建",
+            "业务单元设计",
             "新建或复制知识卡，编排规则，在执行测试中输入合成用例。草稿按部署共享，测试仅在内存运行。",
           ],
-          ["知识概览", "点选图中的节点可查看候选表、知识卡或待核规则。虚线只表示候选关联。"],
+          [
+            "业务知识图谱",
+            "按 JAR、MCP 工具、业务知识单元和数据模型查找依赖。选择候选工具可创建业务单元。",
+          ],
+          ["通道候选关系", "点选图中的节点可查看候选表、知识卡或待核规则。虚线只表示候选关联。"],
           ["证据核验", "按清单查阅六类取证要求。查阅进度不等同于验收，不能开通直调。"],
           [
             "样本对拍",
@@ -626,7 +655,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   if (["gateway", "llm"].includes(e.target.id)) serviceDetail(e.target.id);
   if (e.target.id === "sample") resetComparison();
-  if (e.target.type === "file") {
+  if (page === "compare" && e.target.type === "file") {
     generation++;
     report = null;
     $("#report").replaceChildren();

@@ -13,3 +13,4 @@
 !verification/reference.json
 !verification/input.json
 !verification/changed.json
+!verification/tool-candidate.json

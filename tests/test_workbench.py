@@ -129,6 +129,42 @@ class WorkbenchTests(TestCase):
                 json.loads(self.request("/api/workspace")[1])["unit"], card()
             )
 
+    def test_graph_and_candidate_import_are_read_only(self):
+        headers = {"Content-Type": "application/json"}
+        with TemporaryDirectory() as directory:
+            self.server.drafts = Drafts(Path(directory))
+            self.addCleanup(delattr, self.server, "drafts")
+            status, raw = self.request("/api/tool-example")
+            self.assertEqual(status, 200)
+            doc = json.loads(raw)
+            tool = doc["logic_ir"]["tools"][0]
+            proposal = {
+                "schema": "akg.tool-candidate/1",
+                "executable": False,
+                "tool": tool,
+            }
+            status, raw = self.request(
+                "/api/tool-candidate", json.dumps(proposal), **headers
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(raw), tool)
+            proposal["executable"] = True
+            self.assertEqual(
+                self.request("/api/tool-candidate", json.dumps(proposal), **headers)[0],
+                400,
+            )
+            self.assertEqual(self.server.drafts.list(), [])
+            for size in (9, 10):
+                status, raw = self.request("/api/graph")
+                self.assertEqual(status, 200)
+                g = json.loads(raw)
+                self.assertEqual(len(g["nodes"]), size)
+                self.assertFalse(g["executable"])
+                if size == 9:
+                    self.server.drafts.save(
+                        {"id": None, "revision": None, "document": doc}
+                    )
+
     def test_invalid_uploads_are_rejected_without_echoing_input(self):
         self.assertEqual(self.request("/api/compare", "private")[0], 415)
         for body in ("private", "[]", '{"reference": {}, "candidate": "private"}'):

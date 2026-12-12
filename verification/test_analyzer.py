@@ -7,6 +7,8 @@ from zipfile import ZipFile
 import subprocess
 
 from analyzer.calls import scan
+from analyzer.candidate import propose
+from verification.tool_example import build
 
 
 class CallSiteTests(TestCase):
@@ -40,6 +42,25 @@ class CallSiteTests(TestCase):
             self.assertNotIn("fixture-only", str(report))
             self.assertEqual(len(scan(jar, anchor, 0)["calls"]), 1)
             self.assertEqual(scan(jar, "fixture/Bus.query:(J)I")["calls"], [])
+
+    def test_candidate_from_explicit_path(self):
+        proposal = build()
+        self.assertFalse(proposal["executable"])
+        tool = proposal["tool"]
+        line = tool["lineage"]
+        self.assertEqual([site["wrapper_depth"] for site in line["calls"]], [2, 1, 0])
+        self.assertEqual(line["calls"][-1]["callee"], line["anchor"])
+        self.assertNotIn("fixture-only", str(proposal))
+        report = {
+            **line,
+            "schema": "akg.calls/1",
+            "coverage": "static_candidates_only",
+            "skipped_entries": [],
+        }
+        entry = line["calls"][0]["caller"]
+        for calls in ([], line["calls"][:-1], line["calls"] + line["calls"][:1]):
+            with self.assertRaises(ValueError):
+                propose({**report, "calls": calls}, entry, "fixture", "read")
 
     def test_bad_anchor(self):
         with self.assertRaises(ValueError):

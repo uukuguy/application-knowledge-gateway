@@ -4,6 +4,8 @@ English · [简体中文](README.zh-CN.md)
 
 Application Knowledge Gateway (AKG) helps agents explain how a specific version of a grid application turns source data into a business result. It links definitions, filters and exceptions to implementation evidence and checks reconstructed results against independent application outputs.
 
+**The workbench opens on the [business knowledge graph](http://127.0.0.1:18789/#graph).** Trace JAR call sites to candidate MCP tools, promote a tool into a business knowledge unit, then map its inputs and outputs to data models. Logic IR records the unit’s data access, repair, computation, assembly and source lineage. A knowledge card presents that definition to readers.
+
 **Research preview · 0.1.0** — The first pilot, S07, asks which transmission channels a specific application counted as valid for power transfers between two provinces on a given date. An AC line, a grid section and a DC system can all be candidates. The application’s rules determine which ones count and how to handle overlaps. The current knowledge card lists those candidates and open questions. It returns `executable=false` and cannot produce an approved inventory.
 
 ## Try the offline example
@@ -34,11 +36,13 @@ Use `make dky3-bundle` to prepare the offline **dky3-dev** image without connect
 
 ## Local workbench
 
-For a temporary source session on the same port, stop the persistent instance first or use another port. Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). The Chinese interface opens in [知识卡构建](http://127.0.0.1:18789/#studio). Start with a blank card, a copy of S07 or the **DEMO-01** synthetic example. Edit the business question, sources, evidence and rules in the form or JSON, then preview the card. Save and reopen drafts in **草稿库**. Everyone using this deployment shares the drafts. Only use information approved for sharing.
+For a temporary source session on the same port, stop the persistent instance first or use another port. Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). Select **list_records** and choose **升格为业务单元**. Inspect the synthetic call path, add a field mapping and save. Return to the graph and select the model to see which units reference it. [Offline candidate extraction](docs/architecture.md#业务知识图谱) requires a JDK. Only import a reviewed JSON proposal. A static candidate has no runtime binding.
 
-In **执行测试**, run the current draft against synthetic JSON inputs. Expand a decision to inspect the conditions. The example matches all four expectations. Change the second rule from 纳入 to 排除 and rerun to see one mismatch. Cases and results are cleared when switching drafts or reloading. Exported reports include inputs. Drafts cannot replace S07 or invoke business tools.
+In [业务单元设计](http://127.0.0.1:18789/#studio), start with a blank unit, a copy of S07 or the **DEMO-01** synthetic example. Edit the business question, sources, evidence and rules in the form or JSON, then preview the card. Save and reopen drafts in **草稿库**. Everyone using this deployment shares the drafts. Only use information approved for sharing.
 
-[知识概览](http://127.0.0.1:18789/#overview) maps S07 candidate tables to the business question and outstanding checks. Select a node for details, search with Ctrl K or ⌘ K, or export the knowledge card. Checklist marks last until reload and never grant execution rights.
+With **DEMO-01** open in **执行测试**, run the current draft against synthetic JSON inputs. Expand a decision to inspect the conditions. The example matches all four expectations. Change the second rule from 纳入 to 排除 and rerun to see one mismatch. Cases and results are cleared when switching drafts or reloading. Exported reports include inputs. Drafts cannot replace S07 or invoke business tools.
+
+[通道候选关系](http://127.0.0.1:18789/#s07) maps S07 candidate tables to the business question and outstanding checks. Select a node for details, search with Ctrl K or ⌘ K, or export the knowledge card. Checklist marks last until reload and never grant execution rights.
 
 Choose **样本对拍** to compare built-in examples or two authorized local [S07 snapshots](docs/s07.md) (JSON, 2 MiB combined). The loopback server compares them in memory. Exported reports contain field values. Keep them in an authorized directory. Stop with Ctrl+C. The workbench runs from source, outside the wheel, without a gateway or JDK.
 

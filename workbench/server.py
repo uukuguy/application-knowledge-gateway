@@ -14,14 +14,24 @@ from pathlib import Path
 from akg.compare import compare
 from akg.knowledge import card
 from verification.synthetic import classify
-from .drafts import Conflict, Drafts, InvalidDraft, simulate, validate
+from .drafts import (
+    Conflict,
+    Drafts,
+    InvalidDraft,
+    simulate,
+    validate,
+    validate_candidate,
+)
 from .settings import Settings
+from .graph import build_graph, sample_document
 from .probe import probe
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "workbench/static"
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/graph.js": ("graph.js", "text/javascript"),
+    "/graph.css": ("graph.css", "text/css"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/studio.css": ("studio.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
@@ -113,9 +123,15 @@ class Workbench(BaseHTTPRequestHandler):
             return self.send(200, self.server.settings.public())
         if self.path == "/api/workspace":
             return self.send(200, workspace())
-        if self.path == "/api/drafts" or self.path.startswith("/api/drafts/"):
+        if self.path == "/api/tool-example":
+            return self.send(200, sample_document())
+        if self.path in ("/api/graph", "/api/drafts") or self.path.startswith(
+            "/api/drafts/"
+        ):
             try:
                 store = self.server.drafts
+                if self.path == "/api/graph":
+                    return self.send(200, build_graph(store.documents()))
                 if self.path == "/api/drafts":
                     return self.send(200, store.list())
                 result = store.get(self.path.removeprefix("/api/drafts/"))
@@ -138,6 +154,7 @@ class Workbench(BaseHTTPRequestHandler):
             "/api/drafts",
             "/api/simulate",
             "/api/validate",
+            "/api/tool-candidate",
         }:
             return self.send(404, {"error": "not_found"})
         if self.headers.get_content_type() != "application/json":
@@ -149,6 +166,9 @@ class Workbench(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size).decode("utf-8"))
             if self.path == "/api/drafts":
                 result = self.server.drafts.save(data)
+            elif self.path == "/api/tool-candidate":
+                validate_candidate(data)
+                result = data["tool"]
             elif self.path == "/api/validate":
                 validate(data)
                 result = {"executable": False}

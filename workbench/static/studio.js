@@ -2,7 +2,7 @@
 
 // One working copy survives navigation. Only explicit saves write to the deployment.
 const studio = (() => {
-  const tabs = ["详情编辑", "规则编排", "卡片预览", "JSON 表示", "执行测试"];
+  const tabs = ["Logic IR", "业务定义", "判定规则", "知识卡预览", "JSON 表示", "执行测试"];
   const decisions = { include: "纳入", exclude: "排除", unresolved: "待核" };
   const operators = {
     eq: "等于",
@@ -61,13 +61,30 @@ const studio = (() => {
     { input: '{"status":"on","sender":"A"}', expected: "unresolved" },
   ];
   function emptyCase() {
-    const fields = doc.rules.flatMap((rule) => rule.conditions.map((c) => c.field)).filter(Boolean);
+    const fields = doc.logic_ir.rules
+      .flatMap((rule) => rule.conditions.map((c) => c.field))
+      .filter(Boolean);
     return {
       input: JSON.stringify(Object.fromEntries(fields.map((name) => [name, null]))),
       expected: "unresolved",
     };
   }
-  function reset(kind, saved) {
+  function normalize(value) {
+    if (value.logic_ir) return value;
+    return {
+      knowledge: value.knowledge,
+      logic_ir: {
+        schema: "akg.logic-ir/1",
+        tools: [],
+        access: "",
+        repair: "",
+        assembly: "",
+        mappings: [],
+        rules: value.rules,
+      },
+    };
+  }
+  function reset(kind, saved, binding) {
     const k = JSON.parse(JSON.stringify(unit));
     if (kind === "blank")
       Object.assign(k, {
@@ -96,13 +113,31 @@ const studio = (() => {
         unknowns: ["有效期及访问范围未参与演示"],
         guidance: "仅演示状态与方向判断。规则为人工构造，不代表 S07 应用口径。",
       });
-    doc = saved?.document ?? { knowledge: k, rules: kind === "demo" ? example() : [] };
+    doc = normalize(saved?.document ?? { knowledge: k, rules: kind === "demo" ? example() : [] });
+    if (binding) {
+      k.title = binding.name;
+      k.unit = binding.name.slice(0, 64);
+      doc.logic_ir.tools.push(binding);
+      k.unknowns = ["核实工具输入输出与业务口径", "核实权限范围与数据模型"];
+    }
+    if (kind === "demo")
+      Object.assign(doc.logic_ir, {
+        access: "仅接收合成测试行。",
+        repair: "关键字段缺失时保留待核。",
+        assembly: "按判定规则顺序输出方向分类。",
+        mappings: k.inputs.map((field) => ({
+          model: "fixture.Channel",
+          column: field,
+          field,
+          role: "input",
+        })),
+      });
     id = saved?.id ?? null;
     revision = saved?.revision ?? null;
     cases = kind === "demo" ? fixtureCases() : [];
     result = raw = null;
     dirty = false;
-    current = 0;
+    current = kind === "blank" && !binding ? 1 : 0;
   }
   const tool = (key, label, symbol, style = "btn") =>
     `<button type="button" class="${style}" data-studio="${key}" aria-label="${label}" title="${label}">${symbol ? icon(symbol) : ""}${style === "plain" ? "" : label}</button>`;
@@ -147,10 +182,53 @@ const studio = (() => {
       "layers",
       `<div class="form">
       <div class="studio-pair">${field("unit", "业务编号 *", "", "例如 S08")}${field("version", "定义版本 *")}</div>
-      ${field("title", "知识卡名称 *", "", "为业务定义命名")}${field("question", "业务问题", 2, "需要回答什么问题？")}${field("guidance", "使用边界", 3, "适用范围、限制与例外")}</div>`,
+      ${field("title", "业务单元名称 *", "", "为业务定义命名")}${field("question", "业务问题", 2, "需要回答什么问题？")}${field("guidance", "使用边界", 3, "适用范围、限制与例外")}</div>`,
     )}
       ${section("业务定义", "book", `<div class="form">${field("inputs", "输入条件", 3, "参数或字段名")}${field("terms", "相关术语", 3)}${field("unknowns", "待核问题", 3)}</div>`, "<span>每行一项</span>")}</div>
       ${repeat("candidates")}${repeat("evidence")}`;
+  }
+  function irEditor() {
+    const ir = doc.logic_ir;
+    const tools = ir.tools
+      .map((t, i) => {
+        const key = "logic_ir.tools." + i + ".";
+        return `<div class="binding">${
+          t.lineage
+            ? fields([
+                ["候选工具", t.provider + " / " + t.name],
+                ["路径摘要", t.revision],
+              ]) + knowledgeGraph.lineage(t.lineage)
+            : `<div class="studio-row rule-meta">${control("提供方 ID", key + "provider", t.provider)}${control("工具名", key + "name", t.name)}${control("契约修订", key + "revision", t.revision)}</div>`
+        }
+        ${tool("remove:tools:" + i, "移除工具", "close", "text")}</div>`;
+      })
+      .join("");
+    const map = ir.mappings
+      .map((m, i) => {
+        const key = "logic_ir.mappings." + i + ".";
+        return `<div class="studio-row model-map">${control("数据模型", key + "model", m.model, "", "来源.实体")}${control("模型字段", key + "column", m.column)}${control("业务字段", key + "field", m.field)}${control("方向", key + "role", m.role, { input: "输入", output: "输出" })}${tool("remove:mappings:" + i, "移除映射", "close", "plain")}</div>`;
+      })
+      .join("");
+    return (
+      section(
+        "MCP 工具与源码血缘",
+        "box",
+        `<div class="form">${tools || "<p>尚未关联工具。可从业务知识图谱导入静态候选，或在这里引用已有契约。</p>"}</div>`,
+        tool("add:tools", "关联工具", "plus", "text"),
+      ) +
+      section(
+        "逻辑规约",
+        "branch",
+        `<div class="form">${control("取数规约", "logic_ir.access", ir.access, 2, "读取契约、模板引用、参数和行级可见范围")}${control("修补规约", "logic_ir.repair", ir.repair, 2, "空值处理、回退顺序、未决条件")}${control("计算与组装", "logic_ir.assembly", ir.assembly, 2, "过滤、去重、单位、业务键与输出结构")}<p>以上规约用于审查。执行测试只解释判定规则。</p></div>`,
+        tool("tab:2", "判定规则 · " + ir.rules.length, "arrow", "text"),
+      ) +
+      section(
+        "数据模型映射",
+        "db",
+        `<div class="form">${map || "<p>尚未映射。引用带来源限定的模型名，避免同名实体被错误合并。</p>"}</div>`,
+        tool("add:mappings", "添加映射", "plus", "text"),
+      )
+    );
   }
   function rules() {
     return (
@@ -160,12 +238,12 @@ const studio = (() => {
         '<p class="studio-note">从上到下取首个命中。规则内所有条件均需满足。缺值导致无法判定或没有命中时返回待核。等于和不等于按文本比较，大小关系按数值比较。</p>',
         tool("add:rules", "添加规则", "plus", "text"),
       ) +
-      doc.rules
+      doc.logic_ir.rules
         .map((r, i) => {
-          const path = "rules." + i;
+          const path = "logic_ir.rules." + i;
           const moves =
             (i ? tool("up:" + i, "上移", "up", "plain") : "") +
-            (i + 1 < doc.rules.length ? tool("down:" + i, "下移", "down", "plain") : "") +
+            (i + 1 < doc.logic_ir.rules.length ? tool("down:" + i, "下移", "down", "plain") : "") +
             tool("remove:rules:" + i, "删除规则", "close", "plain");
           return section(
             "规则 " + (i + 1),
@@ -192,6 +270,7 @@ const studio = (() => {
       ["业务编号", k.unit],
       ["定义版本", k.version],
       ["业务问题", k.question],
+      ...knowledgeGraph.specs(doc.logic_ir),
       ["输入条件", k.inputs.join("、")],
       ["相关术语", k.terms.join("、")],
       ["使用边界", k.guidance],
@@ -199,7 +278,7 @@ const studio = (() => {
     ];
     return (
       section(
-        html(k.title || "未命名知识卡"),
+        html(k.title || "未命名业务单元"),
         "layers",
         fields(info.map(([name, v]) => [name, v || "—"])),
         '<span class="tag">草稿 · 不可直调</span>',
@@ -207,9 +286,9 @@ const studio = (() => {
       section(
         "规则说明",
         "branch",
-        doc.rules.length
+        doc.logic_ir.rules.length
           ? fields(
-              doc.rules.map((r, i) => [
+              doc.logic_ir.rules.map((r, i) => [
                 i + 1 + ". " + r.name,
                 r.conditions.map(expression).join(" 且 ") +
                   " → " +
@@ -251,7 +330,7 @@ const studio = (() => {
       section(
         "合成用例",
         "bolt",
-        `<div class="form"><p>使用当前草稿的 ${doc.rules.length} 条规则。输入扁平 JSON 对象，新增用例自动列出规则字段。切换草稿或刷新后清除用例和结果。请勿提交现场数据。</p>
+        `<div class="form"><p>使用当前草稿的 ${doc.logic_ir.rules.length} 条规则。输入扁平 JSON 对象，新增用例自动列出规则字段。切换草稿或刷新后清除用例和结果。请勿提交现场数据。</p>
       ${cases.map((c, i) => `<div class="studio-row testcase">${control("用例 " + (i + 1) + " · 输入", "case." + i + ".input", c.input, 2)}${control("预期结果", "case." + i + ".expected", c.expected, decisions)}${cases.length > 1 ? tool("remove:case:" + i, "删除用例", "close", "plain") : ""}</div>`).join("")}
       <div class="actions">${tool("add:case", "添加用例", "plus", "text")}${tool("run", "运行测试", "play", "btn primary")}</div></div>`,
         tool("fixtures", "载入方向示例", "file", "text"),
@@ -272,7 +351,7 @@ const studio = (() => {
           decisions[r.decision],
           `<details><summary>${html(r.reason)}</summary>${r.trace
             .map((t) => {
-              const rule = doc.rules[t.rule - 1];
+              const rule = doc.logic_ir.rules[t.rule - 1];
               return `<p>${t.rule}. ${html(rule.name)} · ${t.checks.map((v, j) => html(expression(rule.conditions[j])) + " " + (v === null ? "未知" : v ? "✓" : "✗")).join("　")}</p>`;
             })
             .join("")}</details>`,
@@ -290,19 +369,19 @@ const studio = (() => {
     const k = doc.knowledge;
     return `<div id="studio" ${pending ? "inert" : ""}>
       ${title(
-        "知识卡构建",
+        "业务单元设计",
         "草稿在当前部署内共享。仅填写可共享的定义与引用，测试不访问外部服务。",
         tool("library", "草稿库", "layers") +
-          tool("new", "新建知识卡", "plus") +
+          tool("new", "新建业务单元", "plus") +
           tool("save", "保存草稿", "check", "btn primary"),
       )}
       <section class="panel studio-bar">
       <div class="panel-title"><div class="heading"><code id="doc-unit" class="unit">${html(k.unit || "草稿")}</code>
-      <h2 id="doc-title">${html(k.title || "未命名知识卡")}</h2><span id="draft-status" role="status">${status()}</span></div>
+      <h2 id="doc-title">${html(k.title || "未命名业务单元")}</h2><span id="draft-status" role="status">${status()}</span></div>
       <div class="actions">${id ? tool("copy", "另存为", "copy", "text") : ""}${tool("export", "导出草稿", "download", "text")}</div></div>
-      <div class="studio-tabs">${tabs.map((label, i) => `<button data-studio="tab:${i}" aria-pressed="${i === current}">${i === 4 ? icon("play") : ""}${label}</button>`).join("")}</div></section>
+      <div class="studio-tabs">${tabs.map((label, i) => `<button data-studio="tab:${i}" aria-pressed="${i === current}">${i === 5 ? icon("play") : ""}${label}</button>`).join("")}</div></section>
       <p id="studio-error" role="alert"></p>
-      ${[edit, rules, preview, source, test][current]()}</div>`;
+      ${[irEditor, edit, rules, preview, source, test][current]()}</div>`;
   }
   function redraw() {
     if (page === "studio") $("#main").innerHTML = render();
@@ -316,7 +395,7 @@ const studio = (() => {
     dirty = true;
     invalidate();
     $("#draft-status").textContent = status();
-    $("#doc-title").textContent = doc.knowledge.title || "未命名知识卡";
+    $("#doc-title").textContent = doc.knowledge.title || "未命名业务单元";
     $("#doc-unit").textContent = doc.knowledge.unit || "草稿";
   }
   document.addEventListener("input", (e) => {
@@ -385,17 +464,17 @@ const studio = (() => {
       throw Error(label + " 的 JSON 格式有误，请检查引号与逗号。");
     }
   }
-  function replace(kind, saved) {
-    if (dirty && !confirm("放弃当前未保存的更改并切换知识卡？")) return;
-    reset(kind, saved);
+  function replace(kind, saved, binding) {
+    if (dirty && !confirm("放弃当前未保存的更改并切换业务单元？")) return;
+    reset(kind, saved, binding);
     if (dialog.open) dialog.close();
     if (page !== "studio") location.hash = "studio";
     else redraw();
     window.scrollTo(0, 0);
   }
   function collection(key, i) {
-    if (key === "condition") return doc.rules[i].conditions;
-    if (key === "rules") return doc.rules;
+    if (key === "condition") return doc.logic_ir.rules[i].conditions;
+    if (["rules", "tools", "mappings"].includes(key)) return doc.logic_ir[key];
     if (key === "case") return cases;
     return doc.knowledge[key];
   }
@@ -404,9 +483,9 @@ const studio = (() => {
     const i = Number(index);
     if (op === "new") {
       modal(
-        "新建知识卡",
+        "新建业务单元",
         `<div class="studio-choices">${[
-          ["blank", "空白知识卡", "自定义业务问题、数据源与判定规则"],
+          ["blank", "空白业务单元", "自定义业务问题、数据源与判定规则"],
           ["fork", "复制 S07", "保留候选数据源和未决项，不带执行规则"],
           ["demo", "通道方向示例", "用三条合成规则和四组用例体验执行测试"],
         ]
@@ -443,7 +522,7 @@ const studio = (() => {
     if (raw !== null) {
       const parsed = parse(raw, "草稿");
       await request("validate", parsed);
-      doc = parsed;
+      doc = normalize(parsed);
       raw = null;
       redraw();
       if ($("#studio")) $("#studio").inert = true;
@@ -478,7 +557,7 @@ const studio = (() => {
     }
     if (op === "tab") {
       current = Number(key);
-      if (current === 4 && !cases.length) cases = [emptyCase()];
+      if (current === 5 && !cases.length) cases = [emptyCase()];
       redraw();
       return;
     }
@@ -491,6 +570,8 @@ const studio = (() => {
       const list = collection(key, i);
       if (op === "remove") list.splice(key === "condition" ? Number(sub) : i, 1);
       else if (key === "case") list.push(emptyCase());
+      else if (key === "tools") list.push({ provider: "", name: "", revision: "", lineage: null });
+      else if (key === "mappings") list.push({ model: "", column: "", field: "", role: "input" });
       else if (key === "rules")
         list.push({ name: "", source: "", conditions: [condition()], decision: "include" });
       else if (key === "condition") list.push(condition());
@@ -501,17 +582,19 @@ const studio = (() => {
     if (op === "up" || op === "down") {
       const src = Number(key),
         dest = src + (op === "up" ? -1 : 1);
-      doc.rules.splice(dest, 0, ...doc.rules.splice(src, 1));
+      doc.logic_ir.rules.splice(dest, 0, ...doc.logic_ir.rules.splice(src, 1));
       mark();
     }
     redraw();
     if (op === "add") {
       const target =
         key === "condition"
-          ? `rules.${i}.conditions`
-          : key === "rules" || key === "case"
-            ? key
-            : "knowledge." + key;
+          ? `logic_ir.rules.${i}.conditions`
+          : ["rules", "tools", "mappings"].includes(key)
+            ? "logic_ir." + key
+            : key === "case"
+              ? key
+              : "knowledge." + key;
       const n = collection(key, i).length - 1;
       document.querySelector(`[data-bind^="${target}.${n}."]`)?.focus();
     }
@@ -540,6 +623,16 @@ const studio = (() => {
   });
   return {
     render,
+    create: (binding) => {
+      if (!busy) replace("blank", null, binding);
+    },
+    open: async (node) => {
+      if (busy) return;
+      const saved = node.draft
+        ? await request("drafts/" + node.draft)
+        : { document: await request("tool-example") };
+      if (page === "graph" || page === "unit") replace("saved", saved);
+    },
     fork: () => {
       if (!busy) replace("fork");
     },

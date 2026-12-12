@@ -1,0 +1,37 @@
+{
+  "schema": "akg.tool-candidate/1",
+  "executable": false,
+  "tool": {
+    "provider": "fixture",
+    "name": "list_records",
+    "revision": "9c9a65c1bae0e8ee33d1fdfa0fea204f5960e045f93111247888ac21a107cd26",
+    "lineage": {
+      "jar_sha256": "21c6ec7b66fbe62bd9da5ae91f0bffd32c9c10b453fed1349121817d85bf91b5",
+      "anchor": "fixture/Bus.query:(Ljava/lang/String;)Ljava/lang/String;",
+      "calls": [
+        {
+          "caller": "fixture/Example.list:(Lfixture/Access;)Ljava/lang/String;",
+          "offset": 2,
+          "callee": "fixture/Example.load:(Lfixture/Access;)Ljava/lang/String;",
+          "wrapper_depth": 2,
+          "class_sha256": "d7b7dfcf2822634245ba43344fafc80e3667ed825d6099a52eaada612bf5d9e0"
+        },
+        {
+          "caller": "fixture/Example.load:(Lfixture/Access;)Ljava/lang/String;",
+          "offset": 1,
+          "callee": "fixture/Access.rows:()Ljava/lang/String;",
+          "wrapper_depth": 1,
+          "class_sha256": "d7b7dfcf2822634245ba43344fafc80e3667ed825d6099a52eaada612bf5d9e0"
+        },
+        {
+          "caller": "fixture/Access.rows:()Ljava/lang/String;",
+          "offset": 6,
+          "callee": "fixture/Bus.query:(Ljava/lang/String;)Ljava/lang/String;",
+          "wrapper_depth": 0,
+          "class_sha256": "2c8f0f2e8ce2636b33d232b947774e01f425042cc2236b1cf246dc009a81bd5d"
+        }
+      ],
+      "skipped": 0
+    }
+  }
+}
