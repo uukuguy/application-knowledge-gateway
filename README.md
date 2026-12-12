@@ -26,9 +26,15 @@ uv run akg compare verification/reference.json verification/changed.json
 
 Expect **exit code 1** and status `different`. X1 changed status, X2 is missing and X3 is new. A sample match returns 0, an inconclusive comparison also returns 1, and invalid input returns 2. Even a match applies only to the supplied sample.
 
+## Development deployments
+
+Run `make import-local-config` to import private service settings from the adjacent Capstone installation, then `make local-dev` for the persistent [local-dev workbench](http://127.0.0.1:18789/#settings). The service settings page supports gateway and model selection, restoring defaults and checking service metadata. Local defaults are **local-integration** and **deepseek-flash**.
+
+Use `make dky3-bundle` to prepare the offline **dky3-dev** image without connecting to the intranet. Its defaults are **dky3-trial** and **Qwen4-35B-A3B on 8016**. See the [deployment guide](deploy/README.md) for installation, credentials and rollback. Comparisons run on the selected workbench server. They do not call either service.
+
 ## Local workbench
 
-Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). The Chinese interface maps S07 candidate tables to the business question and outstanding checks. Select a node for details, search with Ctrl K or ⌘ K, or export the knowledge card. Checklist marks last until reload and never grant execution rights.
+For a temporary source session on the same port, stop the persistent instance first or use another port. Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). The Chinese interface maps S07 candidate tables to the business question and outstanding checks. Select a node for details, search with Ctrl K or ⌘ K, or export the knowledge card. Checklist marks last until reload and never grant execution rights.
 
 Choose **样本对拍** to compare built-in examples or two authorized local [S07 snapshots](docs/s07.md) (JSON, 2 MiB combined). The loopback server compares them in memory. Exported reports contain field values. Keep them in an authorized directory. Stop with Ctrl+C. The workbench runs from source, outside the wheel, without a gateway or JDK.
 

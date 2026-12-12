@@ -51,6 +51,7 @@ const pages = {
   evidence: ["shield", "证据核验"],
   compare: ["compare", "样本对拍"],
   sources: ["book", "来源索引"],
+  settings: ["panel", "服务配置"],
 };
 const requirements = {
   application_build: ["应用版本", "核对部署记录、制品摘要、内部依赖与业务日的生效区间。"],
@@ -115,7 +116,18 @@ function navigate() {
     .join("");
   $("#crumb").innerHTML =
     `<a href="#overview">工作台</a>${icon("arrow")}<strong>${pages[page][1]}</strong>`;
-  $("#main").innerHTML = { overview, card, evidence, compare: comparePage, sources }[page]();
+  $("#main").innerHTML = {
+    overview,
+    card,
+    evidence,
+    compare: comparePage,
+    sources,
+    settings: serviceSettings,
+  }[page]();
+  if (page === "settings" && settings) {
+    serviceDetail("gateway");
+    serviceDetail("llm");
+  }
   if (page === "overview") renderTable();
   if (page === "compare") resetComparison();
   window.scrollTo(0, 0);
@@ -281,14 +293,14 @@ function comparePage() {
   return (
     title("样本对拍", "按稳定业务键比较两份 S07 快照。对拍结果仅适用于输入样本。") +
     `<section class="panel"><div class="panel-title"><h2>${icon("compare")}选择清单</h2>
-    <span class="tag">仅本机处理</span></div><div class="form">
+    <span class="tag">当前部署处理</span></div><div class="form">
     <label>数据来源<select id="sample">
       <option value="changed">合成演练 · 等行数差异</option>
       <option value="derived">合成演练 · 独立复现</option>
       <option value="partial">合成演练 · 覆盖不全</option>
       <option value="local">本地 JSON 文件</option></select></label>
     <div class="files"></div>
-    <p>仅使用获准的 akg.s07.snapshot/1 数据，两份合计不超过 2 MiB。文件内容交给本机比对器，不在服务端保存。</p>
+    <p>仅使用获准的 akg.s07.snapshot/1 数据，两份合计不超过 2 MiB。文件将发送到当前 AKG 部署进行内存比对。请确认该环境有权处理输入。</p>
     <div class="actions">${button("run", "compare", "开始对拍", "primary")}${button("reset", "close", "重置")}</div>
     </div></section><div id="report" aria-live="polite"></div>`
   );
@@ -390,7 +402,7 @@ async function runComparison() {
         err instanceof SyntaxError
           ? "无法解析 JSON，请检查所选文件。"
           : err instanceof TypeError
-            ? "无法连接工作台，请检查本地服务。"
+            ? "无法连接工作台，请检查部署服务。"
             : err.message;
   } finally {
     if (id === generation) submit.disabled = false;
@@ -559,6 +571,19 @@ document.addEventListener("click", async (event) => {
       if (key === "tab") $('#tabs [aria-pressed="true"]').focus();
       else $("#filter").focus();
       break;
+    case "defaults":
+      for (const kind of ["gateway", "llm"]) {
+        $("#" + kind).value = settings.defaults[kind];
+        serviceDetail(kind);
+      }
+      notify("已选择缺省项，保存后生效");
+      break;
+    case "apply":
+      await applySettings();
+      break;
+    case "probe":
+      await checkService(index);
+      break;
     case "run":
       await runComparison();
       break;
@@ -578,6 +603,7 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "filter") renderTable();
 });
 document.addEventListener("change", (e) => {
+  if (["gateway", "llm"].includes(e.target.id)) serviceDetail(e.target.id);
   if (e.target.id === "sample") resetComparison();
   if (e.target.type === "file") {
     generation++;
@@ -607,11 +633,126 @@ async function init() {
     if (!response.ok) throw Error();
     data = await response.json();
     unit = data.unit.knowledge;
+    try {
+      const res = await fetch("/api/settings");
+      if (res.ok) settings = await res.json();
+    } catch {
+      settings = null;
+    }
+    $(".local").innerHTML = "<b></b>" + html(settings?.environment || "环境未知");
     $("#version").textContent = "v" + unit.version;
     window.addEventListener("hashchange", navigate);
     navigate();
   } catch {
-    $("#main").innerHTML = '<p role="alert">无法加载本地工作区。请确认服务可用后刷新页面。</p>';
+    $("#main").innerHTML = '<p role="alert">无法加载工作区。请确认服务可用后刷新页面。</p>';
   }
 }
+
+let settings;
+
+function servicePanel(kind, title, symbol, rows) {
+  const options = rows.map((row) => {
+    const label =
+      kind === "llm" && row.model && row.label !== row.model ? row.model + " · " + row.label : row.label;
+    return `<option value="${html(row.id)}" ${row.id === settings.selection[kind] ? "selected" : ""}>
+      ${html(label)}${row.id === settings.defaults[kind] ? "（缺省）" : ""}${row.available ? "" : " · 缺配置"}</option>`;
+  });
+  return `<section class="panel">
+    <div class="panel-title"><h2>${icon(symbol)}${title}</h2><span class="unit">${rows.length} 个预设</span></div>
+    <div class="form">
+      <label>选择${title}<select id="${kind}">${options.join("")}</select></label>
+      <div id="${kind}-info"></div>
+      <div class="actions">${button("probe-" + kind, "link", "检查连接")}<span id="${kind}-result" role="status"></span></div>
+    </div></section>`;
+}
+function serviceSettings() {
+  if (!settings) return '<p role="alert">服务配置读取失败，请刷新页面。</p>';
+  return (
+    title(
+      "服务配置",
+      settings.environment + " · " + settings.release + " · 选择仅保存在当前部署中。",
+      button("defaults", "compare", "恢复缺省") + button("apply", "check", "保存配置", "primary"),
+    ) +
+    `<div class="services">${servicePanel("gateway", "数据网关", "db", settings.gateways)}
+    ${servicePanel("llm", "LLM 模型", "layers", settings.models)}</div>
+    <p class="settings-note">检查连接仅执行 MCP 初始化或读取模型目录，不提交业务数据、提示词或工具调用。凭据由部署端管理。S07 查阅与对拍不依赖这些连接。</p>`
+  );
+}
+function serviceDetail(kind) {
+  const entries = kind === "gateway" ? settings.gateways : settings.models;
+  const entry = entries.find((item) => item.id === $("#" + kind).value);
+  const policy = entry.context_policy;
+  const extra =
+    kind === "gateway"
+      ? [["传输方式", "Streamable HTTP · MCP"]]
+      : [
+          ["提供方", entry.provider],
+          ["模型名称", entry.model || "未设置"],
+          ["上下文窗口", policy ? policy.context_window_tokens.toLocaleString() + " tokens" : "未指定"],
+          ["最大输出", policy ? policy.max_output_tokens.toLocaleString() + " tokens" : "未指定"],
+        ];
+  $("#" + kind + "-info").innerHTML = fields([
+    ["预设标识", entry.id],
+    ["服务地址", entry.url || "未设置"],
+    ...extra,
+    ["配置状态", entry.available ? "已配置 · 待检查" : "缺少地址、模型名或服务端凭据"],
+  ]);
+  $("#" + kind + "-result").textContent = "";
+  $('[data-action="probe-' + kind + '"]').disabled = !entry.available;
+  const pair = selectedServices();
+  $('[data-action="apply"]').disabled = Object.keys(pair).every(
+    (k) => pair[k] === settings.selection[k],
+  );
+}
+function selectedServices() {
+  return { gateway: $("#gateway").value, llm: $("#llm").value };
+}
+async function postSettings(route, body) {
+  const response = await fetch("/api/" + route, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw Error("请求失败");
+  return response.json();
+}
+async function checkService(kind) {
+  const status = $("#" + kind + "-result");
+  const control = $('[data-action="probe-' + kind + '"]');
+  const select = $("#" + kind);
+  const row = select.value;
+  select.disabled = control.disabled = true;
+  status.textContent = "检查中…";
+  try {
+    const r = await postSettings("probe", { kind, id: row });
+    const reasons = {
+      unconfigured: "缺少配置",
+      initialized: "MCP 初始化成功",
+      listed: "模型目录已确认",
+      not_listed: "已连接，目录未列出该模型",
+      network: "网络连接失败",
+      http: "HTTP " + r.status,
+      protocol: "响应格式不兼容",
+    };
+    status.textContent = reasons[r.reason] || "检查失败";
+    status.className = r.ok ? "success" : "failure";
+  } catch {
+    status.textContent = "无法完成检查";
+  } finally {
+    select.disabled = control.disabled = false;
+  }
+}
+async function applySettings() {
+  const submit = $('[data-action="apply"]');
+  submit.disabled = true;
+  try {
+    settings = await postSettings("settings", selectedServices());
+    if (page === "settings") navigate();
+    notify("已保存当前部署的服务选择");
+  } catch {
+    submit.disabled = false;
+    notify("保存失败，请核对配置和目录权限");
+  }
+}
+
 init();

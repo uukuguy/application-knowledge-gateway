@@ -10,6 +10,7 @@
 - AKG 离线分析制品，维护业务知识、版本和对拍。Data Gateway 负责受控执行和数据证据。Capstone 负责意图、编排和独立复核。
 - 运行包位于 `src/akg/`。分析器和演练在 `analyzer/` 与 `verification/`。真实材料留在仓库外的授权环境。
 - `workbench/` 是源码侧本地研究界面。通过 `make workbench` 查阅知识与证据、执行离线样本对拍，独立于网关发布包。
+- [开发部署](../../deploy/README.md)包括 local-dev 与 dky3-dev。工作台按部署隔离私有配置与服务选择，网关和模型预设对齐 Capstone。
 - 开放问题包括跨制品路径覆盖、Logic IR 的可追溯性、业务与权限等价、版本变化复验和复用收益。
 
 ## 入口

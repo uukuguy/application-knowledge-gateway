@@ -1,0 +1,40 @@
+services:
+  workbench:
+    image: ${AKG_IMAGE:?set image}
+    pull_policy: never
+    user: "${AKG_UID:?set uid}:${AKG_GID:?set gid}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      AKG_ENV: ${AKG_ENV:?select environment}
+      AKG_AUTHORITY: ${AKG_BIND:?set host}:${AKG_PORT:?set port}
+      AKG_PUBLIC_PORT: ${AKG_PORT}
+      AKG_PRIVATE_DIR: /private
+      AKG_STATE_DIR: /state
+    ports:
+      - "${AKG_BIND}:${AKG_PORT}:18789"
+    volumes:
+      - ${AKG_DIR:?set runtime directory}/private:/private:ro
+      - ${AKG_DIR}/state:/state
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, http.client, ssl
+          remote = os.environ['AKG_ENV'] == 'dky3-dev'
+          conn = http.client.HTTPSConnection('127.0.0.1',18789,context=ssl._create_unverified_context()) if remote else http.client.HTTPConnection('127.0.0.1',18789)
+          conn.request('GET','/health/ready',headers={'Host':os.environ['AKG_AUTHORITY']})
+          assert conn.getresponse().status == 200
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 8s
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${AKG_SUBNET:?set subnet}

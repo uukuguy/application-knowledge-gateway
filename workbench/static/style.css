@@ -444,10 +444,9 @@ h2 .icon {
 }
 .map {
   display: grid;
-  grid-template-columns: minmax(224px, 1fr) minmax(55px, 0.6fr) minmax(200px, 1fr) minmax(
-      55px,
-      0.6fr
-    ) minmax(210px, 1fr);
+  grid-template-columns:
+    minmax(224px, 1fr) minmax(55px, 0.6fr) minmax(200px, 1fr) minmax(55px, 0.6fr)
+    minmax(210px, 1fr);
   align-items: center;
   max-width: 1180px;
   margin: auto;
@@ -898,10 +897,9 @@ dd {
     padding-top: 2px;
   }
   .map {
-    grid-template-columns: minmax(207px, 1fr) minmax(35px, 0.42fr) minmax(166px, 1fr) minmax(
-        35px,
-        0.42fr
-      ) minmax(196px, 1fr);
+    grid-template-columns:
+      minmax(207px, 1fr) minmax(35px, 0.42fr) minmax(166px, 1fr) minmax(35px, 0.42fr)
+      minmax(196px, 1fr);
   }
 }
 @media (max-width: 1000px) {
@@ -1175,5 +1173,57 @@ dd {
   }
   .review .tag {
     min-width: 56px;
+  }
+}
+.services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.services .panel + .panel {
+  margin-top: 0;
+}
+.services dl {
+  padding: 0;
+  grid-template-columns: 90px minmax(0, 1fr);
+  row-gap: 14px;
+}
+.services .form {
+  align-content: start;
+}
+.services select {
+  min-width: 0;
+  max-width: 100%;
+}
+.services .form label {
+  min-width: 0;
+}
+.services .unit {
+  white-space: nowrap;
+}
+.settings-note {
+  margin-top: 20px;
+}
+.success {
+  color: #007354;
+}
+.failure {
+  color: #a44717;
+}
+@media (max-width: 1060px) {
+  .services {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 675px) {
+  .local {
+    display: flex;
+  }
+  #crumb a,
+  #crumb .icon {
+    display: none;
+  }
+  header {
+    gap: 6px;
   }
 }

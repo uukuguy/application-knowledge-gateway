@@ -1,6 +1,11 @@
-"""Loopback-only AKG research UI. No file browser, persistent store or gateway access."""
+"""AKG workbench. Local development or authenticated intranet development."""
 
 import argparse
+import base64
+import hmac
+import os
+import ssl
+from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -8,6 +13,8 @@ from pathlib import Path
 from akg.compare import compare
 from akg.knowledge import card
 from verification.synthetic import classify
+from .settings import Settings
+from .probe import probe
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "workbench/static"
@@ -40,35 +47,66 @@ def workspace():
 
 
 class Workbench(BaseHTTPRequestHandler):
+    timeout = 15
+
     def log_message(self, *args):
         # Requests and reports can contain sensitive values.
         pass
 
     def allowed(self):
-        host = f"127.0.0.1:{self.server.server_port}"
-        return self.headers.get("Host") == host and self.headers.get("Origin") in (
-            None, "http://" + host,
+        origin = getattr(
+            self.server, "origin", f"http://127.0.0.1:{self.server.server_port}"
         )
+        if self.headers.get("Host") != urlsplit(origin).netloc or self.headers.get(
+            "Origin"
+        ) not in (None, origin):
+            self.send(403, {"error": "wrong_origin"})
+            return False
+        auth = getattr(self.server, "auth", None)
+        if auth and self.path != "/health/ready":
+            if not hmac.compare_digest(
+                self.headers.get("Authorization", "").encode(), auth
+            ):
+                self.send(401, {"error": "authentication_required"})
+                return False
+        return True
 
     def send(self, status, payload, mime="application/json"):
         if not isinstance(payload, bytes):
             payload = json.dumps(payload, ensure_ascii=True).encode()
         self.send_response(status)
+        if status == 401:
+            self.send_header("WWW-Authenticate", 'Basic realm="AKG"')
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-        self.send_header("Content-Security-Policy", (
-            "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
-            "base-uri 'none'; form-action 'none'"
-        ))
+        self.send_header(
+            "Content-Security-Policy",
+            (
+                "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
+                "base-uri 'none'; form-action 'none'"
+            ),
+        )
         self.end_headers()
         self.wfile.write(payload)
 
     def do_GET(self):
         if not self.allowed():
-            return self.send(403, {"error": "local_only"})
+            return
+        if self.path == "/health/ready":
+            settings = self.server.settings
+            return self.send(
+                200,
+                {
+                    "status": "ready",
+                    "environment": settings.environment,
+                    "release": settings.release,
+                },
+            )
+        if self.path == "/api/settings":
+            return self.send(200, self.server.settings.public())
         if self.path == "/api/workspace":
             return self.send(200, workspace())
         if self.path not in ASSETS:
@@ -78,8 +116,8 @@ class Workbench(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.allowed():
-            return self.send(403, {"error": "local_only"})
-        if self.path != "/api/compare":
+            return
+        if self.path not in {"/api/compare", "/api/settings", "/api/probe"}:
             return self.send(404, {"error": "not_found"})
         if self.headers.get_content_type() != "application/json":
             return self.send(415, {"error": "json_required"})
@@ -88,17 +126,61 @@ class Workbench(BaseHTTPRequestHandler):
             if not 0 < size <= LIMIT:
                 return self.send(413, {"error": "size_limit"})
             data = json.loads(self.rfile.read(size).decode("utf-8"))
-            result = compare(data["reference"], data["candidate"])
+            if self.path == "/api/settings":
+                self.server.settings.save(data)
+                result = self.server.settings.public()
+            elif self.path == "/api/probe":
+                if set(data) != {"kind", "id"}:
+                    raise ValueError("Unexpected probe parameters")
+                target = self.server.settings.target(data["kind"], data["id"])
+                result = probe(data["kind"], target)
+            else:
+                result = compare(data["reference"], data["candidate"])
+        except OSError:
+            return self.send(500, {"error": "storage_unavailable"})
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
-            return self.send(400, {"error": "invalid_snapshot"})
+            return self.send(
+                400,
+                {
+                    "error": "invalid_snapshot"
+                    if self.path == "/api/compare"
+                    else "invalid_settings"
+                },
+            )
         self.send(200, result)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18789)
-    with ThreadingHTTPServer(("127.0.0.1", parser.parse_args().port), Workbench) as server:
-        print(f"AKG 工作台  http://127.0.0.1:{server.server_port}/", flush=True)
+    port = parser.parse_args().port
+    env = os.environ.get("AKG_ENV", "local-dev")
+    default = Path(os.environ.get("AKG_DIR", Path.home() / ".config" / "akg" / env))
+    private = Path(os.environ.get("AKG_PRIVATE_DIR", default / "private"))
+    state = Path(os.environ.get("AKG_STATE_DIR", default / "state"))
+    settings = Settings(env, private, state, os.environ)
+    host = "0.0.0.0" if settings.container else "127.0.0.1"
+    with ThreadingHTTPServer((host, port), Workbench) as server:
+        server.settings = settings
+        if env == "dky3-dev":
+            password = private / "password"
+            if password.is_symlink() or password.stat().st_mode & 0o077:
+                raise ValueError("Expected a private password file")
+            value = password.read_bytes().strip()
+            if len(value) < 20:
+                raise ValueError("Missing dky3-dev password")
+            server.auth = b"Basic " + base64.b64encode(b"akg:" + value)
+            server.origin = "https://" + os.environ["AKG_AUTHORITY"]
+            tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            tls.load_cert_chain(private / "server.crt", private / "server.key")
+            server.socket = tls.wrap_socket(
+                server.socket, server_side=True, do_handshake_on_connect=False
+            )
+        else:
+            server.origin = "http://127.0.0.1:" + os.environ.get(
+                "AKG_PUBLIC_PORT", str(port)
+            )
+        print(f"AKG {env}  {server.origin}/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

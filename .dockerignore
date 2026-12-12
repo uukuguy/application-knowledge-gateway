@@ -1,0 +1,15 @@
+**
+!deploy/Dockerfile
+!src/akg/*.py
+!src/akg/assets/s07.json
+!workbench/*.py
+!workbench/static/*.js
+!workbench/static/*.html
+!workbench/static/*.svg
+!workbench/static/*.css
+!workbench/config/gateways.json
+!workbench/config/workbench-llm-profiles.json
+!verification/synthetic.py
+!verification/reference.json
+!verification/input.json
+!verification/changed.json

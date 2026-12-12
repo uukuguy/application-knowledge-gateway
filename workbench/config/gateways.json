@@ -1,0 +1,11 @@
+{
+  "schema": "capstone-gateway-seeds/1",
+  "selected_id": "local-integration",
+  "entries": [
+    {"id":"local-integration","label":"本机联调","connection":{"transport":"streamable-http","url":"http://127.0.0.1:18001/mcp"}},
+    {"id":"development","label":"本机研发","connection":{"transport":"streamable-http","url":"http://127.0.0.1:18003/mcp"}},
+    {"id":"synthetic","label":"合成验证","connection":{"transport":"streamable-http","url":"http://127.0.0.1:18005/mcp"}},
+    {"id":"remote-integration","label":"内网联调","connection":{"transport":"streamable-http","url":"http://192.168.72.63:18001/mcp"}},
+    {"id":"dky3-trial","label":"三区试用","connection":{"transport":"streamable-http","url":"http://192.168.72.66:18007/mcp"}}
+  ]
+}
