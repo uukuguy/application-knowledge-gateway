@@ -38,6 +38,8 @@ Use `make dky3-bundle` to prepare the offline **dky3-dev** image without connect
 
 For a temporary source session on the same port, stop the persistent instance first or use another port. Run `make workbench` from the checkout and open [AKG Workbench](http://127.0.0.1:18789/). Select **list_records** and choose **升格为业务单元**. Inspect the synthetic call path, add a field mapping and save. Return to the graph and select the model to see which units reference it. [Offline candidate extraction](docs/architecture.md#业务知识图谱) requires a JDK. Only import a reviewed JSON proposal. A static candidate has no runtime binding.
 
+Small graphs open in four columns. Select **聚焦脑图** to follow one node at a time. Larger graphs open in this view automatically. Each side shows up to six neighbors per page. Select a mapped model and filter by exact field name and input or output role to find related units. See the [synthetic scale experiment](docs/graph-exploration.md).
+
 In [业务单元设计](http://127.0.0.1:18789/#studio), start with a blank unit, a copy of S07 or the **DEMO-01** synthetic example. Edit the business question, sources, evidence and rules in the form or JSON, then preview the card. Save and reopen drafts in **草稿库**. Everyone using this deployment shares the drafts. Only use information approved for sharing.
 
 With **DEMO-01** open in **执行测试**, run the current draft against synthetic JSON inputs. Expand a decision to inspect the conditions. The example matches all four expectations. Change the second rule from 纳入 to 排除 and rerun to see one mismatch. Cases and results are cleared when switching drafts or reloading. Exported reports include inputs. Drafts cannot replace S07 or invoke business tools.

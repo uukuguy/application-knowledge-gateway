@@ -376,3 +376,258 @@
     display: none;
   }
 }
+#graph-bar,
+.graph-switch,
+.graph-history,
+#scope-count,
+.graph-pager,
+.result-title,
+.mapping-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#graph-bar,
+.result-title,
+.mapping-filter {
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#graph-bar,
+#scope-count,
+.graph-history,
+.graph-switch,
+.graph-pager {
+  font-size: 13px;
+  color: var(--sub);
+}
+.graph-history {
+  margin-left: auto;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.graph-history .icon {
+  width: 14px;
+}
+.graph-history button,
+.graph-history strong {
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 142px;
+  text-overflow: ellipsis;
+}
+.graph-history button:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.graph-switch {
+  gap: 0;
+}
+.graph-switch button {
+  padding: 6px 12px;
+  border: 1px solid #d2dcec;
+  background: white;
+}
+.graph-switch button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.graph-switch button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+.graph-switch [aria-pressed="true"] {
+  color: var(--blue);
+  background: #edf4ff;
+  border-color: #9abafa;
+}
+.graph-switch button:disabled,
+.graph-pager button:disabled {
+  cursor: default;
+}
+#scope-count {
+  padding: 0 24px 12px;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+#scope-count b {
+  color: var(--ink);
+}
+#v-board.focus-board {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 680px;
+  gap: clamp(40px, 7vw, 104px);
+  min-height: 270px;
+}
+#v-board.focus-board:has(.center:first-of-type),
+#v-board.focus-board:has(.center:last-of-type) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 450px;
+  max-width: 850px;
+  margin: auto;
+}
+.focus-board .vertices {
+  justify-content: center;
+}
+.focus-board .vertex {
+  min-height: 56px;
+  padding: 8px 12px;
+}
+.focus-board .vertex span {
+  width: 100%;
+  overflow: hidden;
+}
+.focus-board .vertex strong,
+.focus-board .vertex em {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.focus-board .v-unit:not([aria-pressed="true"]) small {
+  display: none;
+}
+.focus-board .center .vertex {
+  min-height: 112px;
+  background: linear-gradient(120deg, #205fdc, #194db7);
+  color: white;
+}
+.focus-board .center .vertex :is(em, small) {
+  color: #e9f0ff;
+  white-space: normal;
+}
+.focus-board .center .vertex strong {
+  white-space: normal;
+  font-size: 16px;
+}
+.focus-board .center .vertex .icon {
+  background: white;
+}
+.graph-pager {
+  gap: 10px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.graph-pager button {
+  font-size: 20px;
+  color: var(--blue);
+  border: 1px solid #d1dff5;
+  border-radius: 6px;
+  min-width: 32px;
+  line-height: 28px;
+  background: white;
+}
+.graph-pager button:disabled {
+  color: var(--sub);
+  opacity: 0.45;
+}
+#catalog-pages:not(:empty) {
+  padding: 12px;
+}
+.result-title {
+  justify-content: space-between;
+}
+.graph-hits {
+  overflow-y: auto;
+  max-height: 215px;
+  border-bottom: 1px solid var(--line);
+}
+.graph-hits .directory-item {
+  padding: 8px 24px;
+}
+.mapping-filter {
+  align-items: end;
+  background: #f8faff;
+}
+.mapping-filter label {
+  display: grid;
+  gap: 5px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.mapping-filter :is(input, select) {
+  height: 39px;
+  border: 1px solid #d2dcec;
+  border-radius: 7px;
+  padding: 0 12px;
+  background: white;
+}
+.peers {
+  max-height: 520px;
+  overflow: auto;
+}
+#topology[aria-busy="true"] {
+  opacity: 0.7;
+}
+@media (max-width: 675px) {
+  #graph-bar,
+  .mapping-filter,
+  .result-title {
+    padding: 10px 12px;
+  }
+  .graph-history {
+    margin-left: 0;
+  }
+  #scope-count {
+    padding: 0 12px 12px;
+  }
+  .graph-history span {
+    display: none;
+  }
+  #atlas .graph-key span:last-child {
+    margin-left: 0;
+  }
+}
+.v-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#atlas .graph-pager input,
+.graph-pager input {
+  width: 58px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 4px 2px 4px 5px;
+  border-radius: 5px;
+  background: white;
+}
+#atlas .mapping-filter input {
+  width: 154px;
+}
+#atlas .mapping-filter label {
+  display: flex;
+  align-items: center;
+}
+#atlas .mapping-filter {
+  align-items: center;
+}
+.graph-pager label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.graph-pager label input {
+  font-variant-numeric: tabular-nums;
+}
+#atlas .focus-board .v-column:not(.center) .vertex {
+  padding: 6px 10px;
+  min-height: 48px;
+}
+#atlas .focus-board .v-column:not(.center) .vertices {
+  gap: 8px;
+}
+#atlas .focus-board .v-column:not(.center) strong {
+  font-size: 14px;
+}
+#atlas .focus-board .v-column:not(.center) em {
+  margin-top: 1px;
+}
+#atlas .focus-board {
+  padding-block: 14px;
+}
+#atlas .focus-board .v-column {
+  gap: 10px;
+}

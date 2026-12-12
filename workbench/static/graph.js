@@ -32,11 +32,12 @@ const knowledgeGraph = (() => {
               `<button data-graph="scope:${key}" aria-pressed="${key === "all"}">${label}</button>`,
           )
           .join("")}</div>
-        <label class="field">${icon("search")}<input type="search" id="find-node" aria-label="筛选图谱" placeholder="搜索单元、工具、表或字段"></label>
+        <label class="field">${icon("search")}<input type="search" id="find-node" maxlength="256" aria-label="筛选图谱" placeholder="搜索单元、工具、表或字段"></label>
         </div>
+        <div id="graph-results"></div><div id="graph-bar"></div><div id="model-filter"></div>
         <div id="topology" role="region" aria-label="业务知识图谱节点"><p class="empty">读取关系中…</p></div>
         <div class="graph-key"><span>静态路径与显式关联</span><span>待核候选</span><span id="graph-count"></span></div>
-      </section><div id="inspect" aria-live="polite"></div>`
+        <div id="scope-count"></div></section><div id="inspect" aria-live="polite"></div>`
     );
   }
   function catalog() {
@@ -54,73 +55,121 @@ const knowledgeGraph = (() => {
           : "";
     return (
       title(columns[page][1], descriptions[page], action) +
-      `<section id="catalog" class="panel"><div class="tools"><h2 id="found">正在读取…</h2><label class="field">${icon("search")}<input type="search" id="find-node" aria-label="筛选目录" placeholder="按名称、标识或字段筛选"></label></div><div id="topology"></div></section><div id="inspect" aria-live="polite"></div>`
+      `<section id="catalog" class="panel"><div class="tools"><h2 id="found">正在读取…</h2><label class="field">${icon("search")}<input type="search" id="find-node" maxlength="256" aria-label="筛选目录" placeholder="按名称、标识或字段筛选"></label></div><div id="topology"></div><div id="catalog-pages"></div></section><div id="inspect" aria-live="polite"></div>`
     );
   }
-  function list() {
-    visible = graph.nodes;
-    edges = graph.edges;
-    const q = $("#find-node").value.toLowerCase().trim();
-    const entries = visible
-      .filter((n) => n.kind === page)
-      .map((n) => {
-        const related = edges.filter((e) => e.source === n.id || e.target === n.id);
-        const label =
-          n.kind === "unit"
-            ? scopes[n.scope]
-            : n.kind === "jar"
-              ? "静态引用"
-              : n.kind === "tool"
-                ? n.contract
-                  ? "本地契约"
-                  : n.tool.lineage
-                    ? "静态候选"
-                    : "草稿引用"
-                : n.candidate
-                  ? "候选表"
-                  : "逻辑模型";
-        const info =
-          n.kind === "unit"
-            ? n.code + " · " + n.version + " · " + n.revision.slice(0, 10)
-            : n.kind === "tool"
-              ? n.code + " · " + n.tool.revision
-              : n.code;
-        const mapped = related
-          .filter((e) => e.mapping)
-          .map((e) => mapping(e.mapping))
-          .join("、");
-        if (![n.label, info, mapped, label].join(" ").toLowerCase().includes(q)) return "";
-        return `<button data-vertex="${n.id}" class="directory-item">${icon(columns[page][0])}<span><strong>${html(n.label)}</strong><code>${html(info)}</code>${mapped ? `<small>${html(mapped)}</small>` : ""}</span><span>${label}</span>${icon("arrow")}</button>`;
-      })
-      .filter(Boolean);
-    $("#found").textContent = entries.length + " 项";
-    $("#topology").innerHTML = entries.join("") || '<p class="empty">没有匹配项</p>';
-    select($("#topology [data-vertex]")?.dataset.vertex);
+  const blankFilters = () => ({ column: "", role: "", left: 0, right: 0 });
+  const initial = () => ({
+    ...blankFilters(),
+    mode: "auto",
+    scope: "all",
+    focus: "",
+    query: "",
+    results: 0,
+  });
+  let state = initial(),
+    history = [],
+    requestId = 0,
+    timer,
+    fromCatalog = "";
+  function pager(key, part) {
+    if (!part || part.pages <= 1) return "";
+    return `<span class="graph-pager">
+      <button data-graph="prev:${key}" ${part.page === 0 ? "disabled" : ""} aria-label="上一组">‹</button>
+      <label><input aria-label="跳转组号" data-jump="${key}" type="number" min="1" max="${part.pages}" value="${part.page + 1}"> / ${part.pages}</label>
+      <button data-graph="next:${key}" ${part.page + 1 === part.pages ? "disabled" : ""} aria-label="下一组">›</button></span>`;
   }
-  async function onNavigate(pageName) {
+  function resultsList() {
+    const part = graph.matches;
+    const entries = part.items
+      .map((n) => {
+        const info = n.kind === "unit" ? n.code + " · " + scopes[n.scope] + " · " + n.version : n.code;
+        return `<button data-vertex="${n.id}" class="directory-item">${icon(columns[n.kind][0])}<span><strong>${html(n.label)}</strong><code>${html(info)} ${html(n.revision?.slice(0, 10) || "")}</code></span><span>${html(columns[n.kind][1])}</span>${icon("arrow")}</button>`;
+      })
+      .join("");
+    if (page !== "graph") {
+      $("#found").textContent = part.total + " 项";
+      $("#topology").innerHTML = entries || '<p class="empty">没有匹配项</p>';
+      $("#catalog-pages").innerHTML = pager("results", part);
+    } else {
+      $("#graph-results").innerHTML = state.query
+        ? `<div class="result-title"><strong>匹配 ${part.total} 项</strong>${pager("results", part)}<button data-graph="clear" class="text">清空搜索</button></div><div class="graph-hits">${entries}</div>`
+        : "";
+    }
+  }
+  function onNavigate(pageName) {
+    clearTimeout(timer);
+    requestId++;
     resize?.disconnect();
     if (pageName !== "graph" && !Object.hasOwn(columns, pageName)) return;
-    const el = $("#topology");
     graph = null;
+    history = [];
+    state = initial();
+    if (pageName === "graph" && fromCatalog) {
+      state.focus = fromCatalog;
+      state.mode = "focus";
+    }
+    fromCatalog = "";
+    $("#find-node").oninput = (e) => {
+      state = { ...state, ...blankFilters(), query: e.target.value.trim(), results: 0, focus: "" };
+      history = [];
+      clearTimeout(timer);
+      requestId++;
+      timer = setTimeout(loadView, 160);
+    };
+    if (pageName === "graph") {
+      resize = new ResizeObserver(connect);
+      resize.observe($("#topology"));
+    }
+    loadView();
+  }
+  async function loadView() {
+    clearTimeout(timer);
+    const id = ++requestId;
+    const el = $("#topology");
+    el.setAttribute("aria-busy", "true");
     try {
-      const res = await fetch("/api/graph");
+      const res = await fetch("/api/graph/view", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...state, kind: page === "graph" ? "" : page }),
+      });
       if (!res.ok) throw Error();
       const payload = await res.json();
-      if (!el.isConnected) return;
+      if (id !== requestId || !el.isConnected) return;
       graph = payload;
-      if (pageName !== "graph") {
-        $("#find-node").oninput = list;
-        list();
-        return;
-      }
-      $("#find-node").oninput = draw;
-      draw();
-      $('[data-vertex][aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      resize = new ResizeObserver(connect);
-      resize.observe(el);
+      visible = graph.nodes;
+      edges = graph.edges;
+      selected = graph.center?.id || "";
+      state.focus = selected;
+      resultsList();
+      if (page === "graph") draw();
+      select(selected);
     } catch {
-      el.innerHTML = '<p class="empty">图谱加载失败，请检查草稿目录权限后刷新。</p>';
+      if (id === requestId) {
+        el.innerHTML = '<p class="empty">图谱加载失败，请检查服务与存储后重试。</p>';
+        $("#inspect").replaceChildren();
+      }
+    } finally {
+      if (id === requestId) el.removeAttribute("aria-busy");
     }
+  }
+  function visit(id) {
+    if (!graph || !id) return;
+    if (page === "graph") {
+      if (selected && selected !== id) {
+        history.push({ state: { ...state }, label: graph.center.label });
+        history = history.slice(-30);
+      }
+      if (state.query) {
+        $("#find-node").value = "";
+        state.query = "";
+        state.results = 0;
+        state.mode = "focus";
+      }
+    }
+    state = { ...state, ...blankFilters(), focus: id };
+    loadView();
   }
   // Restrict traversal to one direction at a time. A shared model does not imply
   // that other units using it are also derived from the selected tool.
@@ -152,58 +201,98 @@ const knowledgeGraph = (() => {
         : n.kind === "unit"
           ? n.code + "  ·  " + scopes[n.scope]
           : n.kind === "tool"
-            ? n.code + " · " + (n.contract ? "本地契约" : n.tool.lineage ? "静态候选" : "草稿引用")
+            ? n.code +
+              " · " +
+              (n.contract ? "本地契约" : n.static || n.tool?.lineage ? "静态候选" : "草稿引用")
             : n.candidate
               ? n.code
               : "逻辑模型";
     const detail =
       n.kind === "unit"
-        ? `<small>${n.logic_ir ? "Logic IR · " + n.logic_ir.mappings.length + " 个字段映射" : "Logic IR 待提取"}</small>`
+        ? `<small>${n.fields !== undefined || n.logic_ir ? "Logic IR · " + (n.fields ?? n.logic_ir.mappings.length) + " 个字段映射" : "Logic IR 待提取"}</small>`
         : "";
-    return `<button class="vertex v-${n.kind}" data-vertex="${n.id}" aria-label="${html(n.label + " · " + subtitle)}" aria-pressed="false">
+    return `<button title="${html(n.label + " · " + subtitle)}" class="vertex v-${n.kind}" data-vertex="${n.id}" aria-label="${html(n.label + " · " + subtitle)}" aria-pressed="false">
        ${icon(symbol)}<span><strong>${html(n.label)}</strong><em>${html(subtitle)}</em>${detail}</span></button>`;
   }
   function draw() {
-    const query = $("#find-node").value.trim().toLowerCase();
-    const scope = $(".graph-scope [aria-pressed=true]").dataset.graph.split(":")[1];
-    const units = graph.nodes.filter((n) => n.kind === "unit" && (scope === "all" || n.scope === scope));
-    let allowed = paths(
-      units.map((n) => n.id),
-      graph.edges,
-    );
-    const subset = graph.edges.filter((e) => allowed.has(e.source) && allowed.has(e.target));
-    if (query) {
-      const hits = graph.nodes
-        .filter(
-          (n) =>
-            allowed.has(n.id) &&
-            [
-              n.label,
-              n.code,
-              n.question,
-              n.tool?.revision,
-              n.tool?.lineage?.anchor,
-              ...(n.logic_ir?.rules || []).map((r) => r.name),
-            ].some((s) => s?.toLowerCase().includes(query)),
-        )
-        .map((n) => n.id);
-      for (const e of subset)
-        if (e.mapping && Object.values(e.mapping).some((v) => v.toLowerCase().includes(query)))
-          hits.push(e.target);
-      allowed = paths(hits, subset);
+    const center = graph.center;
+    const focus = graph.mode === "focus";
+    const cols = Object.keys(columns);
+    document
+      .querySelectorAll("[data-graph^='scope:']")
+      .forEach((el) => el.setAttribute("aria-pressed", el.dataset.graph === "scope:" + state.scope));
+    const trail = history
+      .slice(-3)
+      .map(
+        (step, i, items) =>
+          `<button data-graph="back:${history.length - items.length + i}" title="${html(step.label)}">${html(step.label)}</button>${icon("arrow")}`,
+      )
+      .join("");
+    $("#graph-bar").innerHTML = `<div class="graph-switch">
+      <button data-graph="overview" aria-pressed="${!focus}" ${graph.small ? "" : "disabled title='当前范围较大，请缩小范围或使用聚焦脑图'"}>四列总览</button>
+      <button data-graph="focus" aria-pressed="${focus}">聚焦脑图</button></div>
+      <div class="graph-history">${trail ? `<span>访问记录</span>${trail}` : ""}<strong>${html(center?.label || "未选中")}</strong></div>
+      ${history.length ? btn("reset", "回到起点", "home", "text") : ""}`;
+    $("#model-filter").innerHTML = center ? mappingFilter(center) : "";
+    $("#graph-count").textContent =
+      `当前 ${visible.length} / ${graph.total} 个节点 · ${edges.length} / ${graph.relations} 条关系`;
+    $("#scope-count").innerHTML = cols
+      .map((k) => `<span>${columns[k][1]} <b>${graph.counts[k] || 0}</b></span>`)
+      .join("");
+    if (!center) {
+      $("#topology").innerHTML = '<p class="empty">当前范围没有匹配节点</p>';
+      return;
     }
-    visible = graph.nodes.filter((n) => allowed.has(n.id));
-    edges = subset.filter((e) => allowed.has(e.source) && allowed.has(e.target));
-    const cols = Object.entries(columns).map(([kind, [sym, label]]) => {
-      const list = visible.filter((n) => n.kind === kind);
-      return `<div class="v-column"><h3>${icon(sym)}${label}<b>${list.length}</b></h3><div class="vertices">${list.map(nodeView).join("") || '<span class="graph-gap">暂无关联</span>'}</div></div>`;
-    });
-    $("#topology").innerHTML = visible.length
-      ? `<div id="v-board"><svg aria-hidden="true"></svg>${cols.join("")}</div>`
-      : '<p class="empty">未找到匹配的业务单元或关系</p>';
-    $("#graph-count").textContent = visible.length + " 个节点 · " + edges.length + " 条关系";
-    const active = visible.find((n) => n.id === selected) || visible.find((n) => n.kind === "unit");
-    select(active?.id);
+    const column = (kind, label, nodes, part, side = "") => {
+      const total = part?.total ?? nodes.length;
+      return `<div class="v-column ${side}"><div class="v-heading"><h3>${icon(columns[kind][0])}${label}<b>${total}</b></h3>${pager(side, part)}</div><div class="vertices">${nodes.map(nodeView).join("") || '<span class="graph-gap">暂无关联</span>'}</div></div>`;
+    };
+    let board;
+    if (focus) {
+      const k = cols.indexOf(center.kind);
+      const wing = (side, i) => {
+        const part = graph[side];
+        if (!columns[cols[i]]) return "";
+        const nodes = part.items.map((id) => visible.find((n) => n.id === id));
+        return column(cols[i], columns[cols[i]][1], nodes, part, side);
+      };
+      board =
+        wing("left", k - 1) +
+        column(center.kind, "当前焦点", [center], null, "center") +
+        wing("right", k + 1);
+    } else
+      board = cols
+        .map((k) =>
+          column(
+            k,
+            columns[k][1],
+            visible.filter((n) => n.kind === k),
+          ),
+        )
+        .join("");
+    $("#topology").innerHTML =
+      `<div id="v-board" class="${focus ? "focus-board" : ""}"><svg aria-hidden="true"></svg>${board}</div>`;
+    $("#topology").scrollTop = 0;
+    const pane = $("#topology");
+    if (focus && pane.scrollWidth > pane.clientWidth) {
+      const c = $("#v-board .center").getBoundingClientRect();
+      pane.scrollLeft += c.left + c.width / 2 - (pane.getBoundingClientRect().left + pane.clientWidth / 2);
+    }
+  }
+  function mappingFilter(n) {
+    if (n.kind !== "model" || n.candidate) return "";
+    return `<div class="mapping-filter"><label>模型字段<input id="column-filter" placeholder="精确字段名" maxlength="128" value="${html(state.column)}"></label>
+      <label>单元使用方式<select id="role-filter">${[
+        ["", "全部方向"],
+        ["input", "作为输入"],
+        ["output", "作为输出"],
+      ]
+        .map(
+          ([key, label]) =>
+            `<option value="${key}" ${state.role === key ? "selected" : ""}>${label}</option>`,
+        )
+        .join("")}</select></label>
+      ${btn("filter", "反查单元", "search")}${btn("unfilter", "清除", "close", "text")}</div>`;
   }
   function connect() {
     const board = $("#v-board");
@@ -217,6 +306,12 @@ const knowledgeGraph = (() => {
     );
     const highlight = paths([selected], edges);
     const drawn = new Set();
+    const directions = new Map();
+    for (const edge of edges) {
+      const key = edge.source + edge.target;
+      if (!directions.has(key)) directions.set(key, new Set());
+      directions.get(key).add(edge.mapping?.role || "output");
+    }
     board.querySelector("svg").innerHTML = edges
       .map((e) => {
         const key = e.source + e.target;
@@ -230,7 +325,12 @@ const knowledgeGraph = (() => {
           v = b.top + b.height / 2 - box.top,
           m = (x + u) / 2;
         const active = highlight.has(e.source) && highlight.has(e.target);
-        return `<g class="${active ? "is-path" : ""}"><path d="M${x} ${y} C${m} ${y} ${m} ${v} ${u} ${v}" ${e.relation === "candidate" ? 'stroke-dasharray="5 4"' : ""}/><circle cx="${x}" cy="${y}" r="3"/><path d="M${u - 6} ${v - 4} l5 4 -5 4"/></g>`;
+        const roles = directions.get(key);
+        const left = roles.has("input")
+          ? `<path d="M${x + 6} ${y - 4} l-5 4 5 4"/>`
+          : `<circle cx="${x}" cy="${y}" r="3"/>`;
+        const right = roles.has("output") ? `<path d="M${u - 6} ${v - 4} l5 4 -5 4"/>` : "";
+        return `<g class="${active ? "is-path" : ""}"><path d="M${x} ${y} C${m} ${y} ${m} ${v} ${u} ${v}" ${e.relation === "candidate" ? 'stroke-dasharray="5 4"' : ""}/>${left}${right}</g>`;
       })
       .join("");
   }
@@ -258,7 +358,7 @@ const knowledgeGraph = (() => {
   ];
   function select(id) {
     selected = id;
-    const n = visible.find((n) => n.id === id);
+    const n = graph.center;
     if (!n) {
       $("#inspect").replaceChildren();
       return;
@@ -315,7 +415,7 @@ const knowledgeGraph = (() => {
         ["制品摘要", n.code],
         ["覆盖范围", "显式 JVM 调用指令，仅证明静态引用。"],
       ];
-      extra = links.map((e) => lineage(visible.find((p) => p.id === e.target).tool.lineage)).join("");
+      extra = graph.lineages.map(lineage).join("");
     } else {
       info = [
         ["模型标识", n.code],
@@ -323,38 +423,93 @@ const knowledgeGraph = (() => {
           "关联类型",
           n.candidate ? "候选表，待核实数据读取与加工逻辑。" : "逻辑字段映射，需独立核验实现依据。",
         ],
-        ["关联业务单元", new Set(links.map((e) => e.source)).size],
+        ["关联业务单元", graph.left.total],
       ];
     }
+    if (page !== "graph") actions = btn("locate:" + id, "在图谱中定位", "graph") + actions;
     $("#inspect").innerHTML =
       `<section class="panel"><div class="panel-title"><h2>${icon(columns[n.kind][0])}${html(n.label)}${n.kind === "unit" ? " · Logic IR" : ""}</h2><div class="actions">${actions}</div></div>
-    <div class="inspector"><div>${fields(info)}${extra}</div><div class="peers"><h3>直接关联 · ${links.length}</h3>${peers || "<p>尚未关联工具或模型</p>"}</div></div></section>`;
+    ${page === "graph" ? "" : mappingFilter(n)}
+    <div class="inspector"><div>${fields(info)}${extra}</div><div class="peers"><h3>本页直接关系 · ${links.length}</h3>${page !== "graph" ? pager("left", graph.left) + pager("right", graph.right) : ""}${peers || "<p>尚未关联工具或模型</p>"}</div></div></section>`;
   }
+  function jump(param, number) {
+    const part = param === "results" ? graph.matches : graph[param];
+    state[param] = Math.max(0, Math.min(part.pages - 1, number));
+    if (param === "results") {
+      state = { ...state, ...blankFilters(), focus: "" };
+      history = [];
+      if (page !== "graph") $("#topology").scrollTop = 0;
+    }
+    loadView();
+  }
+  document.addEventListener("change", (e) => {
+    const key = e.target.dataset.jump;
+    if (key && e.target.value && e.target.validity.valid) jump(key, Number(e.target.value) - 1);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.dataset.jump) e.target.blur();
+    if (e.key === "Enter" && e.target.id === "column-filter") $('[data-graph="filter"]').click();
+  });
   document.addEventListener("click", async (event) => {
     const vertex = event.target.closest("[data-vertex]");
     if (vertex) {
-      select(vertex.dataset.vertex);
-      $("#inspect .panel-title").scrollIntoView({ block: "nearest" });
+      visit(vertex.dataset.vertex);
       return;
     }
     const key = event.target.closest("[data-graph]")?.dataset.graph;
     if (!key) return;
-    if (key.startsWith("scope:")) {
-      $(".graph-scope [aria-pressed=true]").setAttribute("aria-pressed", "false");
-      event.target.closest("[data-graph]").setAttribute("aria-pressed", "true");
-      if (graph) draw();
+    const [op, param] = key.split(":");
+    if (op === "scope") {
+      state = { ...initial(), scope: param, mode: state.mode };
+      $("#find-node").value = "";
+      history = [];
+      return loadView();
     }
-    if (key.startsWith("peer:")) {
-      selected = key.slice(5);
-      if (page === "graph") select(selected);
-      else location.hash = "graph";
+    if (op === "prev" || op === "next") {
+      const part = param === "results" ? graph.matches : graph[param];
+      return jump(param, part.page + (op === "next" ? 1 : -1));
+    }
+    if (key === "overview" || key === "focus" || key === "clear") {
+      state = {
+        ...state,
+        ...blankFilters(),
+        results: 0,
+        query: "",
+        mode: key === "clear" ? state.mode : key,
+      };
+      $("#find-node").value = "";
+      return loadView();
+    }
+    if (op === "back" || key === "reset") {
+      const index = key === "reset" ? 0 : Number(param);
+      state = history[index].state;
+      history = history.slice(0, index);
+      $("#find-node").value = state.query;
+      return loadView();
+    }
+    if (key === "filter" || key === "unfilter") {
+      state = { ...state, ...blankFilters(), mode: "focus" };
+      if (key === "filter") {
+        state.role = $("#role-filter").value;
+        state.column = $("#column-filter").value.trim();
+      }
+      return loadView();
+    }
+    if (op === "peer" || op === "locate") {
+      const id = key.slice(key.indexOf(":") + 1);
+      if (page === "graph") visit(id);
+      else {
+        fromCatalog = id;
+        location.hash = "graph";
+      }
+      return;
     }
     if (key === "new") studio.create();
     if (key === "fork") studio.fork();
-    if (key === "promote") studio.create(structuredClone(visible.find((n) => n.id === selected).tool));
+    if (key === "promote") studio.create(structuredClone(graph.center.tool));
     if (key === "open") {
       try {
-        await studio.open(visible.find((n) => n.id === selected));
+        await studio.open(graph.center);
       } catch (e) {
         notify(e.message);
       }

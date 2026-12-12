@@ -24,6 +24,7 @@ from .drafts import (
 )
 from .settings import Settings
 from .graph import build_graph, sample_document
+from .explore import GraphReader
 from .probe import probe
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,6 +149,7 @@ class Workbench(BaseHTTPRequestHandler):
         if not self.allowed():
             return
         if self.path not in {
+            "/api/graph/view",
             "/api/compare",
             "/api/settings",
             "/api/probe",
@@ -164,7 +166,9 @@ class Workbench(BaseHTTPRequestHandler):
             if not 0 < size <= LIMIT:
                 return self.send(413, {"error": "size_limit"})
             data = json.loads(self.rfile.read(size).decode("utf-8"))
-            if self.path == "/api/drafts":
+            if self.path == "/api/graph/view":
+                result = self.server.graph_reader.read(data)
+            elif self.path == "/api/drafts":
                 result = self.server.drafts.save(data)
             elif self.path == "/api/tool-candidate":
                 validate_candidate(data)
@@ -194,7 +198,9 @@ class Workbench(BaseHTTPRequestHandler):
             return self.send(
                 400,
                 {
-                    "error": "invalid_snapshot"
+                    "error": "invalid_graph_view"
+                    if self.path == "/api/graph/view"
+                    else "invalid_snapshot"
                     if self.path == "/api/compare"
                     else "invalid_draft"
                     if self.path in ("/api/drafts", "/api/simulate", "/api/validate")
@@ -217,6 +223,7 @@ def main():
     with ThreadingHTTPServer((host, port), Workbench) as server:
         server.settings = settings
         server.drafts = Drafts(state / env)
+        server.graph_reader = GraphReader(server.drafts)
         if env == "dky3-dev":
             password = private / "password"
             if password.is_symlink() or password.stat().st_mode & 0o077:

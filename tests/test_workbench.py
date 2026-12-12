@@ -10,6 +10,7 @@ from unittest import TestCase
 
 from akg.knowledge import card
 from workbench.drafts import Drafts
+from workbench.explore import GraphReader
 from workbench.server import ASSETS, LIMIT, Workbench
 
 
@@ -127,6 +128,26 @@ class WorkbenchTests(TestCase):
                 )
             self.assertEqual(
                 json.loads(self.request("/api/workspace")[1])["unit"], card()
+            )
+
+    def test_scoped_graph_http(self):
+        with TemporaryDirectory() as directory:
+            self.server.graph_reader = GraphReader(Drafts(Path(directory)))
+            self.addCleanup(delattr, self.server, "graph_reader")
+            headers = {"Content-Type": "application/json"}
+            status, body = self.request(
+                "/api/graph/view", '{"mode":"focus"}', **headers
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(len(json.loads(body)["nodes"]), 3)
+            self.assertEqual(
+                self.request("/api/graph/view", '{"mode":"execute"}', **headers)[0], 400
+            )
+            self.assertEqual(
+                self.request(
+                    "/api/graph/view", "{}", Origin="https://example.org", **headers
+                )[0],
+                403,
             )
 
     def test_graph_and_candidate_import_are_read_only(self):
