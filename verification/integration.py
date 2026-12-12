@@ -22,6 +22,7 @@ from data_gateway.service import Gateway
 
 ROOT = Path(__file__).resolve().parent
 CALLS = []
+SAMPLE = "changed.json"
 CARD = "describe_application_knowledge"
 SOURCE = "read_fixture_inventory"
 REPLAY = "compare_fixture_inventory"
@@ -30,7 +31,7 @@ REPLAY = "compare_fixture_inventory"
 def read_fixture_inventory():
     source_read()
     CALLS.append(1)
-    return {"status": "ok", "data": json.loads((ROOT / "changed.json").read_text())}
+    return {"status": "ok", "data": json.loads((ROOT / SAMPLE).read_text())}
 
 
 def fixture_contract(tool, provider):
@@ -77,13 +78,17 @@ def build(directory, contracts, port):
 
 def replay(revision):
     from akg.compare import compare
+    from synthetic import classify
 
     @composed_read(ReadBinding(SOURCE, "fixture", revision))
     async def compare_fixture_inventory(read):
         result = await read({})
         assert result["status"] == "ok"
         reference = json.loads((ROOT / "reference.json").read_text())
-        return {"status": "ok", "data": compare(reference, result["data"])}
+        candidate = result["data"]
+        if SAMPLE == "input.json":
+            candidate = classify(candidate)
+        return {"status": "ok", "data": compare(reference, candidate)}
 
     return compare_fixture_inventory
 
@@ -157,7 +162,7 @@ async def check(directory, sock):
         for row in base._tool_manager.dispatch_snapshot().entries.values()
         if row["name"] == SOURCE
     )
-    global compare_fixture_inventory
+    global compare_fixture_inventory, SAMPLE
     compare_fixture_inventory = replay(entry["tool_contract_revision"])
     contracts = [registration(), source, fixture_contract(REPLAY, "akg")]
     server = build(directory / "combined", contracts, port)
@@ -187,6 +192,11 @@ async def check(directory, sock):
     if os.getenv("CAPSTONE_SRC"):
         sys.path.insert(0, str(Path(os.environ["CAPSTONE_SRC"]).resolve()))
         await capstone(directory, server, sock)
+    SAMPLE = "input.json"
+    successful = (await server.call_tool(REPLAY, {})).structuredContent
+    assert successful["data"]["status"] == "sample_match"
+    assert successful["data"]["executable"] is False
+    print("Synthetic direction and validity rules reproduced the fixture sample")
     before = len(CALLS)
     source["tools"][0]["description"] = "changed dependency"
     changed = build(directory / "changed", contracts, port)
@@ -224,6 +234,7 @@ if __name__ == "__main__":
             ],
             check=True,
         )
+        sys.path.insert(0, str(ROOT))
         sys.path.insert(0, str(target))
         sock.bind(("127.0.0.1", 0))
         sock.listen()
