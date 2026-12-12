@@ -1,0 +1,22 @@
+{
+  "schema": "akg.knowledge/1",
+  "unit": "S07",
+  "version": "0.1.0",
+  "title": "获取省间通道",
+  "terms": ["省间通道", "跨省输电", "送端", "受端", "断面", "直流系统", "交流线路"],
+  "question": "按指定应用和业务日，哪些对象计入送端到受端的有效通道？",
+  "mode": "knowledge_only",
+  "inputs": ["应用和版本", "业务日及时区", "送端电网", "受端电网", "可见范围"],
+  "candidates": [
+    {"object":"断面","table":"SG_CON_SECTION_B","caution":"单一 PG_ID 不能证明两端归属"},
+    {"object":"直流系统","table":"SG_CON_HVDCSYS_B","caution":"须核实方向反转及状态规则"},
+    {"object":"交流线路","table":"SG_DEV_ACLINE_B","caution":"须核实多回线路和断面成员是否重复计入"}
+  ],
+  "evidence": [
+    {"project":"data-gateway","ref":"docs/integration/2026-12-02-capstone-metric-audit-checklist.md","item":"S07","scope":"候选表曾有可读样本"},
+    {"project":"data-gateway","ref":"docs/design/国调字典54项业务验收对照.md","item":"S07","scope":"应用定义及历史归属待核"}
+  ],
+  "unknowns": ["对象粒度及去重键", "方向和历史两端归属", "状态码和运行有效期边界", "缺失值处理", "区域与行级权限"],
+  "required_evidence": ["application_build", "method_and_config", "permission_equivalence", "matched_snapshot", "blind_comparison", "business_approval"],
+  "guidance": "先确认应用、日期和可见范围。只可按当前授权探索候选，分别列出已知、排除依据及待核项。禁止将三个表的并集作为有效通道清单。"
+}

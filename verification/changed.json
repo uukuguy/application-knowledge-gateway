@@ -1,0 +1,12 @@
+{
+  "schema": "akg.s07.snapshot/1", "complete": true, "evidence_ref": "synthetic/candidate",
+  "scope": {
+    "application": "fixture", "build": "v1", "definition": "illustration-only",
+    "config_revision": "cfg1", "business_date": "2026-01-01", "timezone": "Asia/Shanghai",
+    "sender": "A", "receiver": "B", "access_revision": "test-only", "source_snapshot": "fixture-1"
+  },
+  "rows": [
+    {"id":"X1","kind":"line","sender":"A","receiver":"B","status":"off","valid_from":"2025-01-01","valid_to":"2027-01-01","decision":"include","reason":"demo_forward"},
+    {"id":"X3","kind":"line","sender":"B","receiver":"A","status":"on","valid_from":"2025-01-01","valid_to":"2027-01-01","decision":"exclude","reason":"demo_reverse"}
+  ]
+}
