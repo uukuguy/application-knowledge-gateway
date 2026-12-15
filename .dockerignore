@@ -8,9 +8,11 @@
 !workbench/static/*.svg
 !workbench/static/*.css
 !workbench/config/gateways.json
+!workbench/config/acline-dev-measure-synthetic-v1.json
 !workbench/config/workbench-llm-profiles.json
 !verification/synthetic.py
 !verification/reference.json
 !verification/input.json
 !verification/changed.json
 !verification/tool-candidate.json
+!workbench/java/Host.java

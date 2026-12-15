@@ -1,0 +1,16 @@
+{
+  "source": "Synthetic training dictionary for GOAS only, no production bindings",
+  "object_types": [
+    {"object_type":"station","label":"厂站","queryable":true,"field_labels":["标识","名称"]},
+    {"object_type":"generator","label":"发电机","queryable":true,"aliases":["units"],"field_labels":["有功出力","质量标志"]},
+    {"object_type":"line","label":"线路","queryable":true,"aliases":["acline"],"field_labels":["标识","电压等级","有功潮流"]},
+    {"object_type":"rating","label":"设备额定值","queryable":true,"field_labels":["设备标识","额定容量"]},
+    {"object_type":"load","label":"负荷","queryable":true,"field_labels":["区域标识","功率"]},
+    {"object_type":"energy","label":"电量","queryable":true,"field_labels":["发电量","输入量","用电量"]},
+    {"object_type":"limit","label":"运行限额","queryable":true},
+    {"object_type":"member","label":"断面成员","queryable":true,"field_labels":["设备标识","方向"]},
+    {"object_type":"dcline","label":"直流线路","queryable":true,"aliases":["dc"]},
+    {"object_type":"transformer","label":"变压器","queryable":true},
+    {"object_type":"breaker","label":"断路器","queryable":true}
+  ]
+}

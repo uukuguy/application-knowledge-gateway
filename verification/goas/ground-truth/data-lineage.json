@@ -1,0 +1,6 @@
+{
+  "B01":["stations"], "B02":["lines"], "B03":["loads"], "B04":["generators"],
+  "B05":["lines","ratings"], "B06":["lines","members"],
+  "B07":["direct","history","lines","members"], "B08":["limit","lines","members"],
+  "B09":["backup","energy"], "B10":["backup","energy","limit","lines","members","ratings"]
+}

@@ -1,0 +1,12 @@
+{
+  "scope": "GOAS synthetic fixture only",
+  "synthetic": true,
+  "metrics": [
+    {"key": "loads", "column": 1, "code": "GOAS.LOAD_KW", "name": "power", "object": "load", "field": "功率", "unit": "kW", "quantity": "active_power"}
+  ],
+  "attributes": [
+    {"key": "stations", "column": 0, "code": "GOAS.STATION_ID", "name": "station_id", "object": "station", "field": "标识", "kind": "text", "domain": "station"},
+    {"key": "stations", "column": 1, "code": "GOAS.STATION_NAME", "name": "station_name", "object": "station", "field": "名称", "kind": "text", "domain": "description"},
+    {"key": "loads", "column": 0, "code": "GOAS.REGION_ID", "name": "region_id", "object": "load", "field": "区域标识", "kind": "text", "domain": "region"}
+  ]
+}

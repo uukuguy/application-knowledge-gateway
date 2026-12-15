@@ -1,6 +1,6 @@
 {
   "schema": "capstone-workbench-llm-profiles/1",
-  "defaults": {"local": "commercial-deepseek-flash", "intranet": "intranet-qwen4-35b-a3b-8016"},
+  "defaults": {"local": "commercial-deepseek-flash", "intranet": "intranet-deepseek-v41-8015"},
   "profiles": [
     {"id": "commercial-deepseek-flash", "label": "deepseek-flash", "icon": "deepseek", "provider": "deepseek", "model": "deepseek-flash", "credential_env": "DEEPSEEK_API_KEY", "network": "configured", "title_request_options": {"thinking": {"type": "disabled"}}, "context_policy": {"context_window_tokens": 1048576, "max_output_tokens": 32768, "compaction_reserve_tokens": 65536, "compaction_keep_recent_tokens": 20000}},
     {"id": "intranet-glm53-8014", "label": "192.168.72.69:8014", "icon": "server", "provider": "openai-compatible", "base_url": "http://192.168.72.69:8014/v1", "model": "glm53", "reasoning": true, "network": "direct", "context_policy": {"context_window_tokens": 300000, "max_output_tokens": 32768, "compaction_reserve_tokens": 32768, "compaction_keep_recent_tokens": 20000}},

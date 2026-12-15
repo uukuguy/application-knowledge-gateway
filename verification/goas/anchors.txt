@@ -1,0 +1,4 @@
+dcloud/bigdata/measure/DevMeasureHis.AclineDevMeasure:(Ldcloud/bigdata/measure/MeasDataRequest;)Lcom/alibaba/fastjson/JSONObject;
+dcloud/bigdata/measure/DevMeasureHis.DclineDevMeasure:(Ldcloud/bigdata/measure/MeasDataRequest;)Lcom/alibaba/fastjson/JSONObject;
+dcloud/bigdata/measure/DevMeasureHis.GeneratorDevMeasure:(Ldcloud/bigdata/measure/MeasDataRequest;)Lcom/alibaba/fastjson/JSONObject;
+dcloud/bigdata/measure/DevMeasureHis.PwrgridMeasure:(Ldcloud/bigdata/measure/MeasDataRequest;)Lcom/alibaba/fastjson/JSONObject;

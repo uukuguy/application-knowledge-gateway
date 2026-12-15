@@ -1,0 +1,31 @@
+{
+  "schema": "akg.synthetic-rows/1",
+  "scope": "GOAS synthetic fixture only",
+  "sources": [
+    {
+      "key": "lines",
+      "reader": "goas/Repository.lines:()Ljava/util/List;",
+      "reader_sha256": "fc29bc81912a0d3537a12bd57c008c6dd35f2b4688e412c6893883664e78e5b5",
+      "adapter_sha256": "b348edc584354409b5d66800ba38c5e631377d03d98ad41fdcbcc084083d9708",
+      "anchor": "dcloud/bigdata/measure/DevMeasureHis.AclineDevMeasure:(Ldcloud/bigdata/measure/MeasDataRequest;)Lcom/alibaba/fastjson/JSONObject;",
+      "object": "line",
+      "columns": [
+        {"name": "line_id", "identity": "line"},
+        {"name": "voltage", "unit": "kV"},
+        {"name": "flow", "unit": "MW"}
+      ]
+    },
+    {
+      "key": "ratings",
+      "reader": "goas/Repository.ratings:()Ljava/util/List;",
+      "reader_sha256": "fc29bc81912a0d3537a12bd57c008c6dd35f2b4688e412c6893883664e78e5b5",
+      "adapter_sha256": "b348edc584354409b5d66800ba38c5e631377d03d98ad41fdcbcc084083d9708",
+      "anchor": "dcloud/bigdata/measure/DevMeasureHis.PwrgridMeasure:(Ldcloud/bigdata/measure/MeasDataRequest;)Lcom/alibaba/fastjson/JSONObject;",
+      "object": "rating",
+      "columns": [
+        {"name": "device_id", "identity": "line"},
+        {"name": "capacity", "unit": "MW"}
+      ]
+    }
+  ]
+}

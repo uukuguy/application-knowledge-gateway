@@ -15,18 +15,11 @@ export AKG_UID="$(id -u)" AKG_GID="$(id -g)"
 if [ "$AKG_UID" = 0 ]; then export AKG_UID=10001 AKG_GID=10001; fi
 private="$AKG_DIR/private"
 mkdir -p "$private" "$AKG_DIR/state"
-if [ "$AKG_ENV" = dky3-dev ]; then
-  if [ ! -e "$private/password" ]; then openssl rand -hex 24 > "$private/password"; fi
-  if [ ! -e "$private/server.key" ] && [ ! -e "$private/server.crt" ]; then
-    openssl req -x509 -newkey rsa:3072 -nodes -days 365 -subj "/CN=$AKG_BIND" \
-      -addext "subjectAltName=IP:$AKG_BIND" -keyout "$private/server.key" -out "$private/server.crt" 2>/dev/null
-  fi
-  openssl x509 -in "$private/server.crt" -noout -fingerprint -sha256
-fi
 if [ "$(id -u)" = 0 ]; then
   chown -R "$AKG_UID:$AKG_GID" "$private" "$AKG_DIR/state"
 fi
-compose=(docker compose -f compose.yaml -p "akg-$AKG_ENV")
+if docker compose version >/dev/null 2>&1; then compose=(docker compose); else compose=(docker-compose); fi
+compose+=(-f compose.yaml -p "akg-$AKG_ENV")
 previous=$(cat "$AKG_DIR/current" 2>/dev/null || true)
 start() {
   "${compose[@]}" up -d --no-build --pull never --force-recreate --wait --wait-timeout 60

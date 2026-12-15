@@ -1,0 +1,8 @@
+{
+  "schema": "akg.query-policy/1",
+  "ports": ["sandbox/q/Port.r:(Ljava/lang/String;Ljava/lang/String;II)Ljava/lang/String;"],
+  "tables": {
+    "stock_plan": ["base_qty", "alt_qty", "area_code", "start_day", "end_day"],
+    "stock_obs": ["stock_qty", "area_code", "asof_day", "batch_no"]
+  }
+}

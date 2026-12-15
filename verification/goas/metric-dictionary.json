@@ -1,0 +1,9 @@
+{
+  "schema": "akg.synthetic-metrics/1",
+  "scope": "GOAS synthetic fixture only",
+  "metrics": [
+    {"code": "GOAS.VOLTAGE", "object": "line", "field": "电压等级", "key": "lines", "column": 1, "name": "voltage", "quantity": "voltage", "unit": "kV"},
+    {"code": "GOAS.ACTIVE_FLOW", "object": "line", "field": "有功潮流", "key": "lines", "column": 2, "name": "flow", "quantity": "active_power", "unit": "MW"},
+    {"code": "GOAS.RATED_POWER", "object": "rating", "field": "额定容量", "key": "ratings", "column": 1, "name": "capacity", "quantity": "active_power", "unit": "MW"}
+  ]
+}

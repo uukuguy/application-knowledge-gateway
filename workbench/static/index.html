@@ -3,40 +3,129 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AKG 工作台</title>
+    <title>应用知识网关 · {{environment}}</title>
     <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="studio.css" />
     <link rel="stylesheet" href="graph.css" />
+    <script defer src="conversion.js"></script>
     <script defer src="graph.js"></script>
     <script defer src="studio.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
     <aside id="side">
-      <a class="brand" href="#graph"><img src="mark.svg" alt="" />AKG <span>工作台</span></a>
+      <div class="rail-head">
+        <div class="rail-bar">
+          <span class="rail-family" aria-hidden="true">SGAI</span>
+          <div class="rail-controls">
+            <button
+              type="button"
+              class="rail-toggle"
+              id="rail-compact-btn"
+              data-action="rail"
+              aria-label="切换紧凑图标栏"
+              aria-pressed="false"
+              title="切换紧凑图标栏 (56px)"
+            >
+              <i data-icon="panel-close"></i>
+            </button>
+            <button
+              type="button"
+              class="rail-close"
+              id="rail-close-btn"
+              data-action="railclose"
+              aria-label="收起导航栏"
+              title="收起导航栏"
+            >
+              <i data-icon="close"></i>
+            </button>
+          </div>
+        </div>
+        <a class="brand" href="#graph" title="应用知识网关 · AKG">
+          <span class="brand-row">
+            <img src="mark.svg" alt="" />
+            <strong class="brand-name">应用知识网关</strong>
+          </span>
+          <small class="brand-sub">AKG · KNOWLEDGE GATEWAY</small>
+        </a>
+      </div>
       <nav aria-label="主导航" id="nav"></nav>
       <div class="side-foot">
-        <button data-action="help"><i data-icon="book"></i>使用指南</button>
-        <div class="version"><i data-icon="box"></i>AKG <span id="version"></span></div>
+        <button type="button" data-action="theme" id="rail-theme-btn" title="切换深浅色主题">
+          <i data-icon="moon"></i><span>深色模式</span>
+        </button>
+        <button type="button" data-action="help" title="使用指南">
+          <i data-icon="book"></i><span>使用指南</span>
+        </button>
+        <div class="version" title="当前部署与知识版本">
+          <i data-icon="box"></i>
+          <span class="version-meta">
+            <strong id="version">AKG</strong>
+            <small id="release-meta">读取中…</small>
+          </span>
+        </div>
       </div>
     </aside>
-    <button id="shade" data-action="menu" aria-label="关闭导航"></button>
+    <button type="button" id="shade" data-action="menu" aria-label="关闭导航"></button>
     <div id="body">
-      <header>
-        <button class="plain" aria-label="切换导航" data-action="menu"><i data-icon="panel"></i></button>
-        <span class="divider"></span>
-        <div id="crumb"></div>
-        <button id="search" data-action="search">
-          <i data-icon="search"></i><span>搜索知识与证据</span><kbd>⌘ K</kbd>
-        </button>
-        <span class="divider"></span>
-        <a href="#settings" class="local"><b></b>工作区</a>
-        <button class="plain" aria-label="帮助" data-action="help"><i data-icon="help"></i></button>
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="plain menu-btn"
+            id="nav-menu-btn"
+            aria-label="展开或收起导航栏"
+            aria-controls="side"
+            aria-expanded="true"
+            title="展开或收起导航栏"
+            data-action="menu"
+          >
+            <i data-icon="hamburger"></i>
+          </button>
+          <span class="divider"></span>
+          <nav id="crumb" aria-label="面包屑"></nav>
+        </div>
+        <div class="topbar-right">
+          <button type="button" id="search" data-action="search" title="打开命令面板 (⌘K)">
+            <i data-icon="search"></i>
+            <span>搜索图谱、页面或命令</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <a href="#settings" class="local" id="env-pill" title="查看当前部署服务配置">
+            <b></b><span>读取中</span>
+          </a>
+          <button
+            type="button"
+            class="plain"
+            id="theme-btn"
+            aria-label="切换深浅色主题"
+            title="切换深浅色主题"
+            data-action="theme"
+          >
+            <i data-icon="moon"></i>
+          </button>
+          <button
+            type="button"
+            class="plain"
+            aria-label="使用指南"
+            title="使用指南"
+            data-action="help"
+          >
+            <i data-icon="help"></i>
+          </button>
+        </div>
       </header>
-      <main id="main" tabindex="-1"><p role="status">正在读取知识卡…</p></main>
+      <main id="main" tabindex="-1">
+        <div class="skeleton-shell" role="status" aria-label="正在加载工作台">
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-bar"></div>
+          <div class="skeleton skeleton-card"></div>
+        </div>
+      </main>
     </div>
     <dialog aria-labelledby="dialog-title"><div id="modal"></div></dialog>
-    <div id="notice" role="status"></div>
+    <div id="notice" role="status" aria-live="polite"></div>
   </body>
 </html>

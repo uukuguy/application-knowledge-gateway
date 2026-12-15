@@ -1,0 +1,189 @@
+{
+  "schema": "akg.synthetic-metrics/3",
+  "scope": "GOAS synthetic fixture only",
+  "metrics": [
+    {
+      "code": "GOAS.VOLTAGE",
+      "object": "line",
+      "field": "电压等级",
+      "key": "lines",
+      "column": 1,
+      "name": "voltage",
+      "quantity": "voltage",
+      "unit": "kV"
+    },
+    {
+      "code": "GOAS.ACTIVE_FLOW",
+      "object": "line",
+      "field": "有功潮流",
+      "key": "lines",
+      "column": 2,
+      "name": "flow",
+      "quantity": "active_power",
+      "unit": "MW"
+    },
+    {
+      "code": "GOAS.RATED_POWER",
+      "object": "rating",
+      "field": "额定容量",
+      "key": "ratings",
+      "column": 1,
+      "name": "capacity",
+      "quantity": "active_power",
+      "unit": "MW"
+    },
+    {
+      "code": "GOAS.SIGN",
+      "object": "member",
+      "field": "方向",
+      "key": "members",
+      "column": 1,
+      "name": "sign",
+      "quantity": "coefficient",
+      "unit": "1"
+    },
+    {
+      "code": "GOAS.LIMIT_A",
+      "object": "limit",
+      "field": "限额 A",
+      "key": "limit",
+      "column": 0,
+      "name": "a",
+      "quantity": "active_power",
+      "unit": "MW"
+    },
+    {
+      "code": "GOAS.LIMIT_B",
+      "object": "limit",
+      "field": "限额 B",
+      "key": "limit",
+      "column": 1,
+      "name": "b",
+      "quantity": "active_power",
+      "unit": "MW"
+    },
+    {
+      "code": "GOAS.SUPPLY",
+      "object": "energy",
+      "field": "发电量",
+      "key": "energy",
+      "column": 0,
+      "name": "supply",
+      "quantity": "energy",
+      "unit": "MWh"
+    },
+    {
+      "code": "GOAS.IN",
+      "object": "energy",
+      "field": "输入量",
+      "key": "energy",
+      "column": 1,
+      "name": "in",
+      "quantity": "energy",
+      "unit": "MWh"
+    },
+    {
+      "code": "GOAS.USE",
+      "object": "energy",
+      "field": "用电量",
+      "key": "energy",
+      "column": 2,
+      "name": "use",
+      "quantity": "energy",
+      "unit": "MWh"
+    },
+    {
+      "code": "GOAS.EXTRA_IN",
+      "object": "energy",
+      "field": "输入量",
+      "key": "backup",
+      "column": 0,
+      "name": "in",
+      "quantity": "energy",
+      "unit": "MWh"
+    }
+  ],
+  "synthetic": true,
+  "attributes": [
+    {
+      "code": "GOAS.HIST_ID",
+      "key": "history",
+      "column": 0,
+      "name": "device",
+      "object": "history",
+      "field": "设备标识",
+      "kind": "text",
+      "domain": "equipment"
+    },
+    {
+      "code": "GOAS.SENDER",
+      "key": "history",
+      "column": 1,
+      "name": "sender",
+      "object": "history",
+      "field": "送端",
+      "kind": "text",
+      "domain": "area"
+    },
+    {
+      "code": "GOAS.RECEIVER",
+      "key": "history",
+      "column": 2,
+      "name": "receiver",
+      "object": "history",
+      "field": "受端",
+      "kind": "text",
+      "domain": "area"
+    },
+    {
+      "code": "GOAS.BEGIN_DAY",
+      "key": "history",
+      "column": 3,
+      "name": "start",
+      "object": "history",
+      "field": "起始日",
+      "kind": "integer",
+      "domain": "day"
+    },
+    {
+      "code": "GOAS.END_DAY",
+      "key": "history",
+      "column": 4,
+      "name": "end",
+      "object": "history",
+      "field": "结束日",
+      "kind": "integer",
+      "domain": "day"
+    },
+    {
+      "code": "GOAS.LINE_ID",
+      "key": "lines",
+      "column": 0,
+      "name": "line_id",
+      "object": "line",
+      "field": "标识",
+      "kind": "text",
+      "domain": "equipment"
+    },
+    {
+      "code": "GOAS.DC_ID",
+      "key": "dc",
+      "column": 0,
+      "name": "dc_id",
+      "object": "dcline",
+      "field": "设备标识",
+      "kind": "text",
+      "domain": "equipment"
+    },
+    {
+      "code": "GOAS.MEMBER_ID",
+      "key": "members",
+      "column": 0,
+      "name": "line_id",
+      "object": "member",
+      "field": "设备标识",
+      "kind": "text",
+      "domain": "equipment"
+    }
+  ]
+}

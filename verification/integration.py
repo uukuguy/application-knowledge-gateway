@@ -93,14 +93,14 @@ def replay(revision):
     return compare_fixture_inventory
 
 
-async def capstone(directory, server, sock):
+async def capstone(directory, server, sock, *, preview=None):
     from capstone_agent.data_gateway_mcp import DataGatewayMcp
 
     token = secrets.token_hex(24)
     service = BearerMiddleware(
         server.streamable_http_app(),
         secrets.token_hex(24),
-        grants={token: {"providers": ["akg", "fixture"]}},
+        grants={token: {"providers": [preview[0]] if preview else ["akg", "fixture"]}},
     )
     http = uvicorn.Server(
         uvicorn.Config(service, log_level="error", timeout_graceful_shutdown=2)
@@ -135,6 +135,12 @@ async def capstone(directory, server, sock):
             )
             catalog = await client.prepare()
             assert "progressive" in catalog
+            if preview:
+                provider, name, expected = preview
+                result = await client.call("data_gateway_" + name, {}, catalog)
+                assert result["structuredContent"] == expected, result
+                print("Capstone HTTP preview passed", provider, name)
+                return
             for name, args in [(CARD, {"unit": "S07"}), (REPLAY, {}), (SOURCE, {})]:
                 result = await client.call("data_gateway_" + name, args, catalog)
                 packet = result["structuredContent"]

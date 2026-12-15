@@ -107,3 +107,47 @@ class GraphTests(TestCase):
         ]
         with self.assertRaises(InvalidDraft):
             validate(current)
+
+    def test_optional_group_metadata_and_module_extraction(self):
+        doc = sample_document()
+        base_rev = digest(doc)
+        g_base = build_graph([("base", doc)])
+        s07_node = next(n for n in g_base["nodes"] if n["kind"] == "unit" and n["code"] == "S07")
+        self.assertEqual(s07_node["group"], "默认分组")
+        self.assertEqual(s07_node["group_source"], "default")
+        self.assertEqual(s07_node["origin"], "contract")
+
+        jar_default = next(n for n in g_base["nodes"] if n["kind"] == "jar")
+        self.assertEqual(jar_default["label"], "fixture.jar")
+        self.assertEqual(jar_default["path_source"], "inferred")
+
+        grouped = deepcopy(doc)
+        grouped["logic_ir"]["group"] = "现货交易域"
+        grouped["logic_ir"]["tools"][0]["lineage"]["jar_path"] = "/opt/sgai/apps/sgai-trade-service.jar"
+        grouped["logic_ir"]["tools"][0]["revision"] = digest(grouped["logic_ir"]["tools"][0]["lineage"])
+        validate(grouped)
+
+        authored = deepcopy(doc)
+        authored["knowledge"].update(unit="AUTH-01", title="手工编写风控规则")
+        authored["logic_ir"]["tools"] = []
+        validate(authored)
+
+        g = build_graph([("g1", grouped), ("a1", authored)])
+        unit_node = next(n for n in g["nodes"] if n.get("draft") == "g1")
+        self.assertEqual(unit_node["group"], "现货交易域")
+        self.assertEqual(unit_node["group_source"], "explicit")
+        self.assertEqual(unit_node["origin"], "distilled")
+
+        auth_node = next(n for n in g["nodes"] if n.get("draft") == "a1")
+        self.assertEqual(auth_node["origin"], "authored")
+        self.assertEqual(auth_node["group_source"], "default")
+
+        explicit_jar = next(n for n in g["nodes"] if n["kind"] == "jar" and n.get("path_source") == "explicit")
+        self.assertEqual(explicit_jar["label"], "sgai-trade-service.jar")
+        self.assertEqual(explicit_jar["path"], "/opt/sgai/apps/sgai-trade-service.jar")
+
+        self.assertEqual(digest(doc), base_rev)
+        too_long = deepcopy(grouped)
+        too_long["logic_ir"]["group"] = "x" * 65
+        with self.assertRaises(InvalidDraft):
+            validate(too_long)

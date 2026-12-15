@@ -5,7 +5,7 @@
 | 部署 | 入口 | 缺省数据网关 | 缺省 LLM |
 | --- | --- | --- | --- |
 | local-dev | http://127.0.0.1:18789/ | 本机联调 local-integration，宿主 18001 | commercial-deepseek-flash |
-| dky3-dev | https://192.168.72.66:18789/ | 三区试用 dky3-trial，66 的 18007 | intranet-qwen4-35b-a3b-8016，69 的 8016 |
+| dky3-dev | http://192.168.72.66:18789/ | 三区试用 dky3-trial，66 的 18007 | intranet-deepseek-v41-8015，69 的 8015 |
 
 ## 本机常驻部署
 
@@ -31,11 +31,11 @@ make dky3-bundle
 cat dist/dky3-dev.latest
 ```
 
-网络恢复且准备发布时，运行 `bash deploy/publish.sh` 传输最新已构建包，或用 `make dky3-dev` 重新打包并发布。默认目标为 `root@192.168.72.66`，以 `AKG_SSH_TARGET` 调整 SSH 登录目标。也可将最新目录复制到目标机，在该目录执行 `bash install.sh`。目标机须有 Docker、Compose、Bash、OpenSSL（支持 -addext）、sha256sum 和 Python 3。安装时校验摘要，加载本地镜像，全程禁用拉取。首次部署需确认 18789 端口和子网可用。两环境默认子网分别为 `10.231.248.0/28` 和 `10.231.248.16/28`，可用 `AKG_SUBNET` 调整。
+网络恢复且准备发布时，运行 `bash deploy/publish.sh` 传输最新已构建包，或用 `make dky3-dev` 重新打包并发布。默认目标为 `root@192.168.72.66`，以 `AKG_SSH_TARGET` 调整 SSH 登录目标。也可将最新目录复制到目标机，在该目录执行 `bash install.sh`。目标机须有 Docker、Compose（插件或独立 docker-compose）、Bash 和 sha256sum。宿主机缺少 Python 3 时使用已校验的镜像离线导入配置。安装时校验摘要，加载本地镜像，全程禁用拉取。首次部署需确认 18789 端口和子网可用。两环境默认子网分别为 `10.231.248.0/28` 和 `10.231.248.16/28`，可用 `AKG_SUBNET` 调整。
 
-- 独立项目 `akg-dky3-dev`，发行目录 `/data/akg-dky3-dev/releases/`，运行目录 `/data/akg-dky3-dev/runtime/`。首次部署从同机 `capstone-dky3-dev` 的 general-pi 只读挂载定位网关种子，或显式设置 `AKG_GATEWAY_DIR`。缺少种子时保留无凭据目录，需补配后复验。已有私有配置不覆盖。不读取 stable 或 canary 环境。
-- 首次安装在目标机生成 HTTPS 证书和独立开发账号 `akg` 的随机密码。仅部署管理员可在运行目录的 `private/password` 获取密码。先从可信终端核对安装时输出的证书 SHA-256 指纹，再信任证书。可预置 `private/server.crt` 和 `private/server.key`。默认仅绑定指定内网 IP，开发账号由本实例共享。此方案仅供开发环境。
-- 验收时检查 `/health/ready` 的环境和发行标识，未登录请求 `/api/settings` 应返回 401。登录后核对缺省服务，分别检查 MCP 初始化与模型目录。不要用本地模拟验收代替现场结果。
+- 独立项目 `akg-dky3-dev`，发行目录 `/data/akg-dky3-dev/releases/`，运行目录 `/data/akg-dky3-dev/runtime/`。首次部署从同机 `capstone-dky3-dev` 或 `capstone-dky3-dev-5176` 的 general-pi 只读挂载定位网关种子，或显式设置 `AKG_GATEWAY_DIR`。缺少种子时保留无凭据目录，需补配后复验。已有私有配置不覆盖。不读取 stable 或 canary 环境。
+- 与 Capstone 开发版和三区数据网关工作台一致，使用 HTTP 免登录，绑定指定内网 IP，校验 Host 和 Origin。工作台流量未加密，仅限可信内网。端口可达者可读写共享草稿和服务选择。网关服务凭据独立。升级后旧证书与密码文件不再使用。
+- 验收时检查 `/health/ready` 的环境和发行标识。无登录头访问首页、`/api/settings`、`/api/graph` 应返回 200，跨来源请求应返回 403。核对缺省服务，分别检查 MCP 初始化与模型目录。
 - 启动失败且存在旧镜像记录时，脚本尝试重启旧镜像。手动回退时在发行目录执行 `AKG_DIR=/data/akg-dky3-dev/runtime bash start.sh dky3-dev "$(cat /data/akg-dky3-dev/runtime/previous)"`。保留原端口、地址与子网覆盖。回退不覆盖私有配置和持久选择，仍需验证兼容性。
 
 ## 服务预设与选择

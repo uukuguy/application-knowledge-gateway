@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
+from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
 
 from akg.knowledge import card
 from workbench.drafts import Drafts
@@ -18,6 +20,7 @@ class WorkbenchTests(TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Workbench)
+        cls.server.settings = SimpleNamespace(environment="local-dev")
         cls.addClassCleanup(cls.server.server_close)
         cls.addClassCleanup(cls.server.shutdown)
         Thread(target=cls.server.serve_forever, daemon=True).start()
@@ -31,6 +34,14 @@ class WorkbenchTests(TestCase):
             return response.status, response.read()
         finally:
             client.close()
+
+    def test_deployment_title(self):
+        for environment in ("local-dev", "dky3-dev"):
+            with self.subTest(environment=environment), patch.object(
+                self.server.settings, "environment", environment
+            ):
+                page = self.request("/")[1].decode()
+                self.assertIn(f"<title>应用知识网关 · {environment}</title>", page)
 
     def test_assets_and_boundaries(self):
         for path in ASSETS:
@@ -140,6 +151,12 @@ class WorkbenchTests(TestCase):
             )
             self.assertEqual(status, 200)
             self.assertEqual(len(json.loads(body)["nodes"]), 3)
+            status, data = self.request("/api/graph/view", '{"mode":"operators"}', **headers)
+            self.assertEqual(status, 200)
+            review = json.loads(data)
+            self.assertEqual(review["schema"], "akg.operator-review/1")
+            self.assertEqual(review["operators"], 0)
+            self.assertFalse(review["published"] or review["executable"])
             self.assertEqual(
                 self.request("/api/graph/view", '{"mode":"execute"}', **headers)[0], 400
             )
@@ -196,3 +213,15 @@ class WorkbenchTests(TestCase):
             self.assertNotIn(b"private", message)
         headers = {"Content-Type": "application/json", "Content-Length": str(LIMIT + 1)}
         self.assertEqual(self.request("/api/compare", b"", **headers)[0], 413)
+
+    def test_static_assets_csp_hygiene(self):
+        static_dir = Path(__file__).resolve().parents[1] / "workbench" / "static"
+        index_text = (static_dir / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("style=", index_text)
+        self.assertNotIn("onclick=", index_text)
+        self.assertNotIn("onchange=", index_text)
+        self.assertNotIn("<script>", index_text)
+        for js_file in static_dir.glob("*.js"):
+            content = js_file.read_text(encoding="utf-8")
+            self.assertNotIn("confirm(", content, msg=f"Native confirm() found in {js_file.name}")
+            self.assertNotIn("style=", content, msg=f"Inline style= found in {js_file.name}")

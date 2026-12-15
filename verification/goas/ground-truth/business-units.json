@@ -1,0 +1,5 @@
+{
+  "B01": "stations", "B02": "circuits", "B03": "demand", "B04": "status",
+  "B05": "heavy", "B06": "flow", "B07": "channels", "B08": "margin",
+  "B09": "balance", "B10": "risk"
+}

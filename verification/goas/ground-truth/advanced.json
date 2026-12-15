@@ -1,0 +1,11 @@
+{
+  "entries": {
+    "B11": "selectedLines", "B12": "effectiveLimit", "B13": "asyncBalance",
+    "B14": "totalLoadKw", "B15": "reflectedFlow"
+  },
+  "cases": [
+    {"absolute":false,"input":"base","selected90":"[L1]","selected91":"[]","other":["100","100","2","4750","70"]},
+    {"absolute":false,"input":"reverse","selected90":"[L1]","selected91":"[]","other":["75","75","2","0","185"]},
+    {"absolute":true,"input":"reverse","selected90":"[L1, L2]","selected91":"[L2]","other":["75","75","2","0","185"]}
+  ]
+}

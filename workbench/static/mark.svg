@@ -1,6 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" stroke-linejoin="round">
-<path d="M20 2 38 12 20 22 2 12Z" fill="#77dcff"/>
-<path d="m2 19 18 10 18-10M2 27l18 10 18-10" stroke="#548bff" stroke-width="4"/>
-<path d="M20 29 38 19M20 37l18-10" stroke="#78dcff" stroke-width="4"/>
-<path d="m20 8 7 4-7 4-7-4Z" fill="#152b57"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sg-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#165965" />
+      <stop offset="52%" stop-color="#16686B" />
+      <stop offset="100%" stop-color="#1B7D6E" />
+    </linearGradient>
+    <linearGradient id="sg-rim" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8BE5D4" stop-opacity="0.62" />
+      <stop offset="100%" stop-color="#8BE5D4" stop-opacity="0.22" />
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="url(#sg-bg)" />
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.5" stroke="url(#sg-rim)" stroke-width="1.6" />
+  <path
+    d="M32 20.5L45 43.5H19Z"
+    stroke="#FFFEF9"
+    stroke-opacity="0.88"
+    stroke-width="3.2"
+    stroke-linejoin="round"
+  />
+  <circle cx="32" cy="20.5" r="5.8" fill="#7CEAD6" />
+  <circle cx="19" cy="43.5" r="4.6" fill="#FFFEF9" />
+  <circle cx="45" cy="43.5" r="4.6" fill="#FFFEF9" />
 </svg>

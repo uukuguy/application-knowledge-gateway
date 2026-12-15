@@ -1,12 +1,11 @@
-"""AKG workbench. Local development or authenticated intranet development."""
+"""AKG workbench. Local development or intranet development."""
 
 import argparse
-import base64
-import hmac
+from contextlib import closing
 import os
-import ssl
 import sqlite3
 from urllib.parse import urlsplit
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -23,19 +22,22 @@ from .drafts import (
     validate_candidate,
 )
 from .settings import Settings
-from .graph import build_graph, sample_document
+from .graph import stored_graph, sample_document
 from .explore import GraphReader
 from .probe import probe
+from .conversion import convert
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "workbench/static"
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/conversion.js": ("conversion.js", "text/javascript"),
     "/graph.js": ("graph.js", "text/javascript"),
     "/graph.css": ("graph.css", "text/css"),
     "/studio.js": ("studio.js", "text/javascript"),
     "/studio.css": ("studio.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/tokens.css": ("tokens.css", "text/css"),
     "/style.css": ("style.css", "text/css"),
     "/grid.svg": ("grid.svg", "image/svg+xml"),
     "/mark.svg": ("mark.svg", "image/svg+xml"),
@@ -77,21 +79,12 @@ class Workbench(BaseHTTPRequestHandler):
         ) not in (None, origin):
             self.send(403, {"error": "wrong_origin"})
             return False
-        auth = getattr(self.server, "auth", None)
-        if auth and self.path != "/health/ready":
-            if not hmac.compare_digest(
-                self.headers.get("Authorization", "").encode(), auth
-            ):
-                self.send(401, {"error": "authentication_required"})
-                return False
         return True
 
     def send(self, status, payload, mime="application/json"):
         if not isinstance(payload, bytes):
             payload = json.dumps(payload, ensure_ascii=True).encode()
         self.send_response(status)
-        if status == 401:
-            self.send_header("WWW-Authenticate", 'Basic realm="AKG"')
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("Cache-Control", "no-store")
@@ -132,24 +125,34 @@ class Workbench(BaseHTTPRequestHandler):
             try:
                 store = self.server.drafts
                 if self.path == "/api/graph":
-                    return self.send(200, build_graph(store.documents()))
+                    with closing(store.connect()) as db:
+                        db.execute("BEGIN")
+                        graph = stored_graph(db)
+                    return self.send(200, graph)
                 if self.path == "/api/drafts":
                     return self.send(200, store.list())
                 result = store.get(self.path.removeprefix("/api/drafts/"))
                 if result:
+                    if view := store.expressions(result):
+                        result["expressions"] = view
                     return self.send(200, result)
             except (OSError, sqlite3.Error, ValueError):
                 return self.send(500, {"error": "storage_unavailable"})
         if self.path not in ASSETS:
             return self.send(404, {"error": "not_found"})
         name, mime = ASSETS[self.path]
-        self.send(200, (STATIC / name).read_bytes(), mime)
+        payload = (STATIC / name).read_bytes()
+        if name == "index.html":
+            label = escape(self.server.settings.environment)
+            payload = payload.replace(b"{{environment}}", label.encode("utf-8"))
+        self.send(200, payload, mime)
 
     def do_POST(self):
         if not self.allowed():
             return
         if self.path not in {
             "/api/graph/view",
+            "/api/conversion",
             "/api/compare",
             "/api/settings",
             "/api/probe",
@@ -166,7 +169,9 @@ class Workbench(BaseHTTPRequestHandler):
             if not 0 < size <= LIMIT:
                 return self.send(413, {"error": "size_limit"})
             data = json.loads(self.rfile.read(size).decode("utf-8"))
-            if self.path == "/api/graph/view":
+            if self.path == "/api/conversion":
+                result = convert(self.server.drafts, data, self.server.settings)
+            elif self.path == "/api/graph/view":
                 result = self.server.graph_reader.read(data)
             elif self.path == "/api/drafts":
                 result = self.server.drafts.save(data)
@@ -225,19 +230,7 @@ def main():
         server.drafts = Drafts(state / env)
         server.graph_reader = GraphReader(server.drafts)
         if env == "dky3-dev":
-            password = private / "password"
-            if password.is_symlink() or password.stat().st_mode & 0o077:
-                raise ValueError("Expected a private password file")
-            value = password.read_bytes().strip()
-            if len(value) < 20:
-                raise ValueError("Missing dky3-dev password")
-            server.auth = b"Basic " + base64.b64encode(b"akg:" + value)
-            server.origin = "https://" + os.environ["AKG_AUTHORITY"]
-            tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            tls.load_cert_chain(private / "server.crt", private / "server.key")
-            server.socket = tls.wrap_socket(
-                server.socket, server_side=True, do_handshake_on_connect=False
-            )
+            server.origin = "http://" + os.environ["AKG_AUTHORITY"]
         else:
             server.origin = "http://127.0.0.1:" + os.environ.get(
                 "AKG_PUBLIC_PORT", str(port)

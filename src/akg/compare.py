@@ -34,13 +34,24 @@ def known(value):
     return isinstance(value, str) and value.strip().casefold() not in UNKNOWN
 
 
+def known_reference(value):
+    """Placeholder text is not an evidence reference, even on both sides."""
+    return known(value) and value.strip().casefold() not in {
+        "n/a",
+        "null",
+        "none",
+        "未提供",
+        "未确认",
+    }
+
+
 def validate(snapshot):
     if not isinstance(snapshot, dict) or snapshot.get("schema") != "akg.s07.snapshot/1":
         raise ValueError("invalid_snapshot")
     scope = snapshot.get("scope")
     if not isinstance(scope, dict) or set(scope) != set(SCOPE):
         raise ValueError("invalid_scope")
-    if not known(snapshot.get("evidence_ref")) or not isinstance(
+    if not known_reference(snapshot.get("evidence_ref")) or not isinstance(
         snapshot.get("rows"), list
     ):
         raise ValueError("invalid_evidence")
@@ -71,7 +82,7 @@ def compare(reference, candidate):
     blockers = [key for key in SCOPE if not known(left[key]) or left[key] != right[key]]
     if not (reference["complete"] and candidate["complete"]):
         blockers.append("coverage")
-    if reference["evidence_ref"] == candidate["evidence_ref"]:
+    if reference["evidence_ref"].strip() == candidate["evidence_ref"].strip():
         blockers.append("same_evidence")
     if not reference["rows"] and not candidate["rows"]:
         blockers.append("empty_sample")

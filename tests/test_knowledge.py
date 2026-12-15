@@ -64,6 +64,13 @@ class KnowledgeTests(TestCase):
         self.a["rows"], self.b["rows"] = [], []
         self.assertIn("empty_sample", compare(self.a, self.b)["blockers"])
 
+    def test_reference_padding_does_not_make_an_independent_source(self):
+        self.b["evidence_ref"] = " " + self.a["evidence_ref"] + "\t"
+        self.assertIn("same_evidence", compare(self.a, self.b)["blockers"])
+        self.b["evidence_ref"] = " N/A "
+        with self.assertRaisesRegex(ValueError, "invalid_evidence"):
+            compare(self.a, self.b)
+
     def test_malformed_input(self):
         self.b["complete"] = "true"
         with self.assertRaisesRegex(ValueError, "coverage"):

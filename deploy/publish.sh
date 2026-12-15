@@ -6,4 +6,4 @@ target="${AKG_SSH_TARGET:-root@192.168.72.66}"
 dest="/data/akg-dky3-dev/releases/$(basename "$bundle")"
 ssh -o BatchMode=yes -o ConnectTimeout=6 "$target" "mkdir -p '$dest'"
 tar -C "$bundle" -cf - SHA256SUMS image.tag image.tar.gz start.sh install.sh compose.yaml import_capstone.py |
-  ssh -o BatchMode=yes "$target" "cd '$dest' && tar -xf - && bash install.sh"
+  ssh -o BatchMode=yes "$target" "cd '$dest' && tar --no-same-owner -xf - && bash install.sh"

@@ -24,9 +24,11 @@ def require(test, message):
         raise InvalidDraft(message)
 
 
-def shape(value, keys, label):
+def shape(value, keys, label, optional=()):
+    req = set(keys)
+    allowed = req | set(optional)
     require(
-        isinstance(value, dict) and set(value) == set(keys),
+        isinstance(value, dict) and req <= set(value) <= allowed,
         f"{label}字段不完整或包含未知字段",
     )
 
@@ -68,7 +70,14 @@ def validate_tool(tool):
     line = tool["lineage"]
     if line is None:
         return
-    shape(line, ("jar_sha256", "anchor", "calls", "skipped"), "制品血缘")
+    shape(
+        line,
+        ("jar_sha256", "anchor", "calls", "skipped"),
+        "制品血缘",
+        optional=("jar_path",),
+    )
+    if "jar_path" in line:
+        text(line["jar_path"], "制品路径", 512, optional=True)
     for value in (line["jar_sha256"], tool["revision"]):
         require(
             isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value),
@@ -142,8 +151,11 @@ def validate(doc):
         ir,
         ("schema", "tools", "mappings", "access", "repair", "assembly", "rules"),
         "Logic IR",
+        optional=("group",),
     )
     require(ir["schema"] == "akg.logic-ir/1", "Logic IR 版本无效")
+    if "group" in ir:
+        text(ir["group"], "业务分组", 64, optional=True)
     for key in ("access", "repair", "assembly"):
         text(ir[key], "逻辑规约", 2000, optional=True)
     for tool in items(ir["tools"], "工具", 20):
@@ -278,7 +290,10 @@ class Drafts:
 
     def connect(self):
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        self.path.touch(mode=0o600, exist_ok=True)
+        # Readers use the file version to invalidate evidence-only updates.
+        # Opening an existing store must not look like a write.
+        if not self.path.exists():
+            self.path.touch(mode=0o600, exist_ok=True)
         db = sqlite3.connect(self.path)
         db.row_factory = sqlite3.Row
         db.execute("""CREATE TABLE IF NOT EXISTS drafts (
@@ -311,6 +326,75 @@ class Drafts:
             ).fetchone()
             if row:
                 return {**row, "document": json.loads(row["document"])}
+
+    def expressions(self, draft):
+        from .scan import matches, view_for
+        from .metric_checks import checks
+        from .claims import trial_for, replay_for
+        from .catalog_review import bindings
+        from .observations import latest
+        from .catalog_links import comparison_for
+
+        with closing(self.connect()) as db:
+            if not db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='discovery_imports'"
+            ).fetchone():
+                return None
+            row = db.execute(
+                "SELECT i.revision,e.report,i.note FROM discovery_imports i JOIN discovery_evidence e "
+                "ON e.revision=i.revision WHERE i.draft=?",
+                (draft["id"],),
+            ).fetchone()
+            snapshots = checks(db, row["revision"]) if row else {}
+            binding = bindings(db, draft["id"]).get(draft["id"]) if row else None
+            experiments = latest(db, draft["id"]).get(draft["id"], []) if row else []
+            trial = trial_for(db, draft["id"], row["revision"]) if row else None
+            receipt = replay_for(db, draft["id"], row["revision"]) if row else None
+        if not row:
+            return None
+        revision = row["revision"]
+        report = json.loads(row["report"])
+        if digest(report) != revision:
+            return None
+        # Only the original namespace, report and entry can reproduce this import ID.
+        for item in draft["document"]["knowledge"]["evidence"]:
+            if (
+                item["ref"] == revision
+                and digest([item["project"], item["item"], revision])[:32]
+                == draft["id"]
+            ):
+                for unit in report["units"]:
+                    if unit["entry"] == item["item"]:
+                        if "returns" in report and not matches(
+                            draft["document"], report, unit, item["project"]
+                        ):
+                            return None
+                        note = json.loads(row["note"]) or {}
+                        inference = note.get("inference", {})
+                        inference = dict(
+                            inference,
+                            catalog_binding=binding,
+                            experiments=experiments,
+                            metric_check=snapshots.get(
+                                (revision, inference.get("catalog"))
+                            ),
+                        )
+                        return dict(
+                            view_for(
+                                report,
+                                unit,
+                                revision,
+                                inference,
+                                draft["document"]["knowledge"],
+                                review=True, trial=trial, receipt=receipt,
+                                comparison=comparison_for(
+                                    draft["id"], draft["document"]["knowledge"],
+                                    (revision, {unit["entry"]: unit}, inference),
+                                ),
+                            ),
+                            project=item["project"],
+                        )
+        return None
 
     def save(self, payload):
         shape(payload, ("id", "revision", "document"), "保存请求")

@@ -42,16 +42,20 @@ class SettingsTests(TestCase):
         remote = self.config("dky3-dev")
         self.assertEqual(
             remote.selection,
-            {"gateway": "dky3-trial", "llm": "intranet-qwen4-35b-a3b-8016"},
+            {"gateway": "dky3-trial", "llm": "intranet-deepseek-v41-8015"},
         )
         self.assertEqual(
             remote.gateways["dky3-trial"]["url"], "http://192.168.72.66:18007/mcp"
         )
         model = remote.models[remote.defaults["llm"]]
-        self.assertEqual(model["url"], "http://192.168.72.69:8016/v1")
-        self.assertEqual(model["context_policy"]["context_window_tokens"], 262144)
+        self.assertEqual(model["url"], "http://192.168.72.69:8015/v1")
+        self.assertEqual(model["model"], "deepseek-v41")
+        self.assertEqual(model["context_policy"]["context_window_tokens"], 1048576)
         self.assertEqual(
-            model["request_options"]["chat_template_kwargs"]["reasoning_effort"], "off"
+            remote.models["intranet-qwen4-35b-a3b-8016"]["request_options"][
+                "chat_template_kwargs"
+            ]["reasoning_effort"],
+            "off",
         )
         with self.assertRaises(ValueError):
             local.save({"gateway": "unknown", "llm": "local-qwen4-35b-a3b"})
@@ -138,8 +142,5 @@ class SettingsTests(TestCase):
         self.assertEqual(
             post("/api/probe", {"kind": "gateway", "id": "unknown"})[0], 400
         )
-        server.auth = b"Basic test"
-        self.assertEqual(post("/api/settings", pair)[0], 401)
-        self.assertEqual(
-            post("/api/settings", pair, Authorization="Basic test")[0], 200
-        )
+        self.assertEqual(post("/api/settings", pair, Host="other.example")[0], 403)
+        self.assertEqual(post("/api/settings", pair, Origin=f"http://127.0.0.1:{server.server_port}")[0], 200)

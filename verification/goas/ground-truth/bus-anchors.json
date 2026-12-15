@@ -1,0 +1,5 @@
+{
+  "owner": "dcloud/bigdata/measure/DevMeasureHis",
+  "descriptor": "(Ldcloud/bigdata/measure/MeasDataRequest;)Lcom/alibaba/fastjson/JSONObject;",
+  "methods": {"grid":"PwrgridMeasure","lines":"AclineDevMeasure","units":"GeneratorDevMeasure","dc":"DclineDevMeasure"}
+}

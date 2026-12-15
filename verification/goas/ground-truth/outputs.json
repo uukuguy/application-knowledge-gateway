@@ -1,0 +1,5 @@
+[
+  {"name":"base","args":["500","5","A","B"],"values":["S1:North,S2:South","L1,L3","{A=1.75, B=3.0}","{G1=RUN, G2=STOP, G3=UNKNOWN}","[L1]","70","[D1, L1]","30","2","AMBER"]},
+  {"name":"red","args":["220","6","B","A"],"values":["S1:North,S2:South","L2","{A=1.75, B=3.0}","{G1=RUN, G2=STOP, G3=UNKNOWN}","[L1]","70","[L1, L2]","-10","-9","RED"]},
+  {"name":"green","args":["110","4","A","B"],"values":["S1:North,S2:South","","{A=1.75, B=3.0}","{G1=RUN, G2=STOP, G3=UNKNOWN}","[]","70","[L1, L3]","30","0","GREEN"]}
+]

@@ -1,0 +1,30 @@
+{
+  "source": "Independent synthetic dictionary. No production bindings.",
+  "object_types": [
+    {
+      "object_type": "plan",
+      "queryable": true,
+      "label": "备货计划",
+      "field_labels": ["区域", "结束日", "备用数量", "起始日", "计划数量"],
+      "query_source": {
+        "table": "stock_plan",
+        "labels": {
+          "base_qty": "计划数量", "alt_qty": "备用数量", "area_code": "区域",
+          "start_day": "起始日", "end_day": "结束日"
+        }
+      }
+    },
+    {
+      "object_type": "observation",
+      "queryable": true,
+      "label": "库存记录",
+      "field_labels": ["批次", "区域", "库存数量", "统计日"],
+      "query_source": {
+        "table": "stock_obs",
+        "labels": {
+          "stock_qty": "库存数量", "area_code": "区域", "asof_day": "统计日", "batch_no": "批次"
+        }
+      }
+    }
+  ]
+}

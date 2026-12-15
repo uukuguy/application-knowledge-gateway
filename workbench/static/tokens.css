@@ -1,0 +1,191 @@
+/* =========================================================
+   SGAI Family Unified Design Tokens — Editorial Warm Paper
+   ("TheBrain Plex" Precision Scientific Instrument)
+   Product Profile: AKG (Deep Slate-Indigo #2C4E7E)
+   ========================================================= */
+
+:root {
+  color-scheme: light;
+
+  /* 1. Editorial Warm Archival Paper Surfaces */
+  --sg-bg-canvas: #f4f3ed;
+  --sg-bg-stage: #f6f5ef;
+  --sg-bg-surface: #fffef9;
+  --sg-bg-subtle: #f6f7f2;
+  --sg-bg-sunken: #eceee6;
+  --sg-bg-hover: #eff2ea;
+  --sg-bg-topbar: rgba(253, 253, 249, 0.94);
+
+  /* 2. Harmonized Slate-Teal Anchor Rail (identical to CAPSTONE #101e26) */
+  --sg-rail-bg: #101e26;
+  --sg-rail-bg-hover: #182c37;
+  --sg-rail-bg-active: #1f3947;
+  --sg-rail-border: rgba(255, 255, 255, 0.12);
+  --sg-rail-ink: #d7e4e8;
+  --sg-rail-ink-muted: #93aab4;
+  --sg-rail-ink-strong: #f3f7f5;
+  --sg-brand-pulse: #6ad7c3;
+
+  /* 3. Editorial Ink & Hairline Border Hierarchy */
+  --sg-ink: #15251e;
+  --sg-ink-secondary: #374a42;
+  --sg-ink-muted: #5d6a62;
+  --sg-border: #d6dcd0;
+  --sg-border-strong: #c2cbc0;
+
+  /* 4. AKG Calibrated Editorial Accent (Deep Slate-Indigo) */
+  --sg-accent: #2c4e7e;
+  --sg-accent-hover: #1f3b63;
+  --sg-accent-soft: #eaf0f7;
+  --sg-accent-border: #bccde2;
+  --sg-accent-ring: rgba(44, 78, 126, 0.22);
+  --sg-on-accent: #fffef9;
+
+  /* 5. Epistemic & Trust 5-State Grammar */
+  --sg-verified-ink: #245b47;
+  --sg-verified-bg: #eaf1ec;
+  --sg-verified-bd: #b8cebf;
+
+  --sg-knowledge-ink: #2c4e7e;
+  --sg-knowledge-bg: #eaf0f7;
+  --sg-knowledge-bd: #bccde2;
+
+  --sg-synthetic-ink: #5d488a;
+  --sg-synthetic-bg: #f1eef8;
+  --sg-synthetic-bd: #cfc5e6;
+
+  --sg-gap-ink: #8a6220;
+  --sg-gap-bg: #f5efe2;
+  --sg-gap-bd: #dbcba9;
+
+  --sg-blocked-ink: #9e3628;
+  --sg-blocked-bg: #fbeee9;
+  --sg-blocked-bd: #e7bdb7;
+
+  /* 6. Editorial Entity Tokens */
+  --ent-jar-ink: #4d5f6d;
+  --ent-jar-bg: #edf1f4;
+  --ent-jar-bd: #c6d0d8;
+
+  --ent-tool-ink: #5d488a;
+  --ent-tool-bg: #f1eef8;
+  --ent-tool-bd: #cfc5e6;
+
+  --ent-unit-ink: #2c4e7e;
+  --ent-unit-bg: #eaf0f7;
+  --ent-unit-bd: #bccde2;
+
+  --ent-model-ink: #245b47;
+  --ent-model-bg: #eaf1ec;
+  --ent-model-bd: #b8cebf;
+
+  --sg-brass: #8a6220;
+  --sg-brass-soft: #f5efe2;
+  --sg-brass-bd: #dbcba9;
+
+  /* 7. Typography, Radii, Elevation & Motion */
+  --sg-font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  --sg-font-mono:
+    "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sg-radius-sm: 6px;
+  --sg-radius-md: 9px;
+  --sg-radius-lg: 12px;
+  --sg-shadow-sm: 0 1px 2px rgba(21, 37, 30, 0.04);
+  --sg-shadow-md: 0 6px 18px rgba(21, 37, 30, 0.07);
+  --sg-shadow-lg: 0 18px 44px rgba(21, 37, 30, 0.16);
+  --sg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sg-dur-fast: 130ms;
+  --sg-dur-base: 220ms;
+
+  /* 8. Refined Shell Geometry (aligned with CAPSTONE 224px / 56px) */
+  --sg-rail-w: 224px;
+  --sg-rail-compact-w: 56px;
+  --sg-topbar-h: 48px;
+  --sg-space: clamp(16px, 2vw, 28px);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sg-bg-canvas: #0b1413;
+  --sg-bg-stage: #0d1816;
+  --sg-bg-surface: #12201e;
+  --sg-bg-subtle: #162623;
+  --sg-bg-sunken: #0e1a18;
+  --sg-bg-hover: #1b2e2a;
+  --sg-bg-topbar: rgba(13, 24, 22, 0.92);
+
+  --sg-rail-bg: #0b151b;
+  --sg-rail-bg-hover: #13242e;
+  --sg-rail-bg-active: #1a313e;
+  --sg-rail-border: rgba(215, 228, 232, 0.1);
+  --sg-rail-ink: #c7d6dc;
+  --sg-rail-ink-muted: #7f97a2;
+  --sg-rail-ink-strong: #eef5f7;
+
+  --sg-ink: #e8efeb;
+  --sg-ink-secondary: #a7bab1;
+  --sg-ink-muted: #7d9288;
+  --sg-border: #233834;
+  --sg-border-strong: #324f49;
+
+  --sg-accent: #7da6dc;
+  --sg-accent-hover: #96b9e8;
+  --sg-accent-soft: rgba(125, 166, 220, 0.15);
+  --sg-accent-border: rgba(125, 166, 220, 0.36);
+  --sg-accent-ring: rgba(125, 166, 220, 0.3);
+  --sg-on-accent: #091322;
+
+  --sg-verified-ink: #72dec0;
+  --sg-verified-bg: rgba(36, 91, 71, 0.34);
+  --sg-verified-bd: rgba(114, 222, 192, 0.34);
+
+  --sg-knowledge-ink: #97bce8;
+  --sg-knowledge-bg: rgba(44, 78, 126, 0.36);
+  --sg-knowledge-bd: rgba(151, 188, 232, 0.34);
+
+  --sg-synthetic-ink: #c3b3ea;
+  --sg-synthetic-bg: rgba(93, 72, 138, 0.34);
+  --sg-synthetic-bd: rgba(195, 179, 234, 0.34);
+
+  --sg-gap-ink: #e3bc78;
+  --sg-gap-bg: rgba(138, 98, 32, 0.32);
+  --sg-gap-bd: rgba(227, 188, 120, 0.34);
+
+  --sg-blocked-ink: #eea299;
+  --sg-blocked-bg: rgba(158, 54, 40, 0.34);
+  --sg-blocked-bd: rgba(238, 162, 153, 0.34);
+
+  --ent-jar-ink: #adc0ce;
+  --ent-jar-bg: rgba(77, 95, 109, 0.28);
+  --ent-jar-bd: rgba(173, 192, 206, 0.32);
+
+  --ent-tool-ink: #c3b3ea;
+  --ent-tool-bg: rgba(93, 72, 138, 0.3);
+  --ent-tool-bd: rgba(195, 179, 234, 0.32);
+
+  --ent-unit-ink: #97bce8;
+  --ent-unit-bg: rgba(44, 78, 126, 0.32);
+  --ent-unit-bd: rgba(151, 188, 232, 0.34);
+
+  --ent-model-ink: #72dec0;
+  --ent-model-bg: rgba(36, 91, 71, 0.32);
+  --ent-model-bd: rgba(114, 222, 192, 0.34);
+
+  --sg-brass: #e3bc78;
+  --sg-brass-soft: rgba(138, 98, 32, 0.28);
+  --sg-brass-bd: rgba(227, 188, 120, 0.35);
+
+  --sg-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --sg-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.34);
+  --sg-shadow-lg: 0 22px 52px rgba(0, 0, 0, 0.54);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sg-dur-fast: 0ms;
+    --sg-dur-base: 0ms;
+  }
+}

@@ -24,9 +24,8 @@ services:
         - python
         - -c
         - |
-          import os, http.client, ssl
-          remote = os.environ['AKG_ENV'] == 'dky3-dev'
-          conn = http.client.HTTPSConnection('127.0.0.1',18789,context=ssl._create_unverified_context()) if remote else http.client.HTTPConnection('127.0.0.1',18789)
+          import os, http.client
+          conn = http.client.HTTPConnection('127.0.0.1',18789)
           conn.request('GET','/health/ready',headers={'Host':os.environ['AKG_AUTHORITY']})
           assert conn.getresponse().status == 200
       interval: 20s
